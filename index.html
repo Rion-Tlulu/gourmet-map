@@ -254,15 +254,17 @@
             <div id="list-scroll" class="gm-results-scroll" role="region" aria-label="検索結果の一覧" tabindex="0">
               <div id="results-state"></div>
               <ul id="restaurant-list" class="gm-shop-list" aria-label="店舗一覧"></ul>
+              <button type="button" id="load-more" class="gm-btn gm-btn-outline tw-w-full" hidden>
+                <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>もっと見る<span id="load-more-detail" class="tw-text-sm"></span>
+              </button>
             </div>
-            <button type="button" id="load-more" class="gm-btn gm-btn-outline tw-w-full" hidden>
-              <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>もっと見る<span id="load-more-detail" class="tw-text-sm"></span>
-            </button>
           </div>
 
           <div id="map-panel" hidden>
+            <div id="map-toolbar" class="gm-map-toolbar" role="group" aria-label="地図の操作">
+              <span id="search-map-radius" class="gm-map-radius"></span>
+            </div>
             <div class="gm-map-wrap">
-              <span id="search-map-radius" class="gm-map-radius" aria-hidden="true"></span>
               <div id="restaurant-map" class="gm-map"></div>
               <!-- マーカー選択時の店舗プレビュー（デザイン③） -->
               <div id="map-preview" class="gm-map-preview" role="region" aria-label="選択中の店舗" hidden></div>

@@ -95,7 +95,6 @@
 
   .gm-desktop-nav a {
     @apply tw-flex tw-min-h-[44px] tw-items-center tw-gap-2 tw-rounded-full tw-px-4 tw-font-semibold tw-text-ink tw-no-underline;
-    transition: background-color 0.15s ease, color 0.15s ease;
   }
 
   .gm-desktop-nav a:hover {
@@ -125,8 +124,7 @@
 
   .gm-btn {
     @apply tw-inline-flex tw-min-h-[44px] tw-cursor-pointer tw-select-none tw-items-center tw-justify-center tw-gap-2 tw-rounded-full tw-border tw-border-solid tw-border-transparent tw-px-5 tw-py-2 tw-text-center tw-font-bold tw-leading-tight tw-no-underline;
-    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease,
-      box-shadow 0.2s ease, transform 0.2s ease;
+    transition: box-shadow 0.2s ease, transform 0.2s ease;
   }
 
   .gm-btn:active:not(:disabled) {
@@ -1442,12 +1440,10 @@
 
   .gm-bottom-nav a {
     @apply tw-flex tw-min-h-[56px] tw-min-w-0 tw-flex-col tw-items-center tw-justify-center tw-gap-0.5 tw-rounded-2xl tw-text-[0.7rem] tw-font-semibold tw-text-muted tw-no-underline;
-    transition: background-color 0.15s ease, color 0.15s ease;
   }
 
   .gm-bottom-nav a > i {
     @apply tw-grid tw-h-7 tw-w-12 tw-place-items-center tw-rounded-full tw-text-lg;
-    transition: background-color 0.2s ease;
   }
 
   .gm-bottom-nav a[aria-current="page"] {
@@ -1905,9 +1901,9 @@ html[data-theme="dark"] .form-switch .form-check-input:checked {
 }
 
 .leaflet-bar a {
-  width: 36px !important;
-  height: 36px !important;
-  line-height: 36px !important;
+  width: 44px !important;
+  height: 44px !important;
+  line-height: 44px !important;
 }
 
 /* マーカー */
@@ -2253,10 +2249,6 @@ html[data-font-size="extra-large"] .gm-quick {
   grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
 }
 
-html[data-font-size="extra-large"] .gm-bottom-nav a {
-  font-size: 0.6rem;
-}
-
 /* 添付デザインの配色とレイアウト */
 :root {
   --gm-header-height: 4rem;
@@ -2289,6 +2281,7 @@ html[data-theme="light"]:not([data-contrast="high"]) {
 html, body {
   block-size: 100%;
   overflow: hidden;
+  overflow: clip;
 }
 body {
   block-size: 100dvh;
@@ -2306,11 +2299,13 @@ body {
 }
 /* スクロール領域は操作可能なまま、ブラウザーのバーを表示しない。 */
 :where(.gm-main, .gm-results-scroll, .gm-genre-choices, #active-chips, .gm-dropdown,
-       .gm-modal, .gm-modal .modal-body, .gm-sheet .offcanvas-body, .gm-share-panel) {
+       .gm-modal, .gm-modal .modal-content, .gm-modal .modal-body, .gm-sheet,
+       .gm-sheet .offcanvas-body, .gm-share-panel) {
   scrollbar-width: none;
 }
 :where(.gm-main, .gm-results-scroll, .gm-genre-choices, #active-chips, .gm-dropdown,
-       .gm-modal, .gm-modal .modal-body, .gm-sheet .offcanvas-body, .gm-share-panel)::-webkit-scrollbar {
+       .gm-modal, .gm-modal .modal-content, .gm-modal .modal-body, .gm-sheet,
+       .gm-sheet .offcanvas-body, .gm-share-panel)::-webkit-scrollbar {
   display: none;
 }
 .gm-main > .gm-page { flex-shrink: 0; }
@@ -2438,7 +2433,13 @@ body {
   background: var(--gm-grad-primary);
 }
 .gm-view-switch { grid-area: view; padding: 0; border-radius: var(--gm-control-radius); }
-.gm-view-switch button { border-radius: var(--gm-control-radius); padding-inline: 0.42rem; }
+.gm-view-switch button {
+  min-inline-size: 0;
+  gap: 0.28rem;
+  padding-inline: 0.22rem;
+  border-radius: var(--gm-control-radius);
+  white-space: nowrap;
+}
 .gm-genre-strip { grid-area: genre; min-inline-size: 0; }
 .gm-search-tools .gm-select-wrap > i {
   position: absolute;
@@ -2522,7 +2523,7 @@ body {
   scroll-padding-block: 0.2rem;
 }
 .gm-results-scroll:focus-visible { outline-offset: -2px; }
-#load-more { flex: 0 0 auto; background: var(--gm-surface); }
+#load-more { margin-block-start: 0.55rem; background: var(--gm-surface); }
 .gm-shop-list { gap: 0.55rem; margin-bottom: 0; }
 .gm-shop-card {
   grid-template-columns: clamp(4.7rem, 26%, 8.5rem) minmax(0, 1fr);
@@ -2611,6 +2612,29 @@ body {
   font-weight: 750;
 }
 .gm-map-wrap { min-width: 0; isolation: isolate; }
+.gm-map-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+.gm-map-toolbar > .leaflet-control { float: none; clear: none; }
+.gm-map-toolbar .leaflet-control-zoom {
+  display: flex;
+  margin-inline-start: auto;
+  border: 1px solid var(--gm-border-strong);
+  overflow: hidden;
+  border-radius: var(--gm-control-radius);
+}
+.gm-map-toolbar .leaflet-control-zoom a {
+  color: var(--gm-text);
+  background: var(--gm-surface);
+  border: 0;
+  border-radius: 0;
+}
+.gm-map-toolbar .leaflet-control-zoom a:focus-visible { outline-offset: -3px; }
+.gm-map-toolbar .leaflet-control-zoom a + a { border-inline-start: 1px solid var(--gm-border-strong); }
+.gm-map-toolbar .leaflet-control-zoom .leaflet-disabled { color: var(--gm-muted); background: var(--gm-surface-2); }
 .gm-map-radius {
   position: absolute;
   z-index: 600;
@@ -2623,6 +2647,7 @@ body {
   font-weight: 800;
   pointer-events: none;
 }
+.gm-map-toolbar .gm-map-radius { position: static; }
 .gm-map { border-radius: 0.72rem; }
 #map-panel .gm-map-wrap {
   display: flex;
@@ -2637,7 +2662,7 @@ body {
   z-index: 650;
   inset-block-start: 0.55rem;
   inset-inline-start: 0.55rem;
-  max-width: calc(100% - 7.5rem);
+  max-width: calc(100% - 1.1rem);
   margin: 0;
   padding: 0.3rem 0.48rem;
   border-radius: var(--gm-control-radius);
@@ -2655,8 +2680,6 @@ body {
 .gm-marker-origin { background: #7d2e58; }
 .gm-origin-tooltip { color: #381e12; border: 1px solid #b7a492; border-radius: 0.65rem; }
 .gm-recenter.gm-btn { display: inline-flex !important; color: var(--gm-text) !important; background: var(--gm-surface); font-size: 0.86rem; }
-.gm-recenter-control { margin-bottom: 0.42rem !important; }
-.gm-map .leaflet-control-zoom a { width: 44px; height: 44px; line-height: 44px; }
 #map-preview {
   position: static;
   display: grid;
@@ -2769,13 +2792,13 @@ body {
   .gm-results-meta { font-size: 0.75rem; }
   #acquisition-status.gm-notice { font-size: inherit; }
   .gm-shop-card {
-    grid-template-columns: minmax(5.65rem, 26%) minmax(0, 1fr);
-    grid-template-areas: "photo body" "actions facts";
+    grid-template-columns: clamp(4.8rem, 24%, 6.5rem) minmax(0, 1fr);
+    grid-template-areas: "photo body" "actions actions" "facts facts";
     gap: 0.42rem 0.6rem;
   }
-  .gm-card-actions { justify-content: start; flex-direction: column; align-items: stretch; }
-  .gm-card-actions > .gm-heart-btn { align-self: start; }
-  .gm-card-actions > .gm-btn { min-inline-size: 0; padding-inline: 0.35rem; }
+  .gm-card-actions { justify-content: start; flex-wrap: wrap; }
+  .gm-card-actions > .gm-btn { min-inline-size: 0; padding-inline: 0.5rem; }
+  .gm-card-actions > .gm-btn-primary { flex: 1 1 6rem; }
   .gm-shop-facts .gm-info-icon { width: 0.95rem; }
   .gm-shop-facts li > div { grid-template-columns: 4.2em minmax(0, 1fr); }
   #map-preview { grid-template-columns: auto minmax(0, 1fr) auto; }
@@ -2791,13 +2814,38 @@ body {
   .gm-search-tools { gap: 0.33rem; }
   .gm-search-tools .gm-select-wrap > .gm-input { padding-inline-start: 1.62rem; font-size: 0.82rem; }
   .gm-search-tools .gm-select-wrap > i { inset-inline-start: 0.46rem; }
+  .gm-view-switch button > i { display: none; }
   #result-count { font-size: 0.9rem; }
   #acquisition-status { max-inline-size: 44vw; }
-  .gm-card-actions { flex-wrap: wrap; }
 }
 @media (max-width: 1023.98px) and (max-height: 640px) {
   .gm-search-tools { grid-template-areas: "keyword filter" "view lunch"; }
   .gm-search-tools :is(.gm-search-distance, .gm-search-sort, .gm-genre-strip) { display: none; }
+}
+
+@media (min-width: 640px) and (max-width: 1023.98px) {
+  :root { --gm-header-height: 3.6rem; --gm-district-height: 0rem; }
+  .gm-header { display: grid; grid-template-columns: auto minmax(0, 23rem); justify-content: space-between; align-items: center; }
+  .gm-header-inner { justify-content: start; }
+  .gm-district { background: transparent; }
+  .gm-district-inner { padding-inline: 0.5rem 1rem; }
+  .gm-search-tools {
+    grid-template-columns: minmax(10rem, 1.5fr) repeat(2, minmax(7rem, 1fr));
+    grid-template-areas: "keyword distance sort" "view filter lunch" "genre genre genre";
+  }
+  .gm-results-meta { display: flex; gap: 0.35rem 0.65rem; }
+  #last-updated { margin-inline-start: auto; }
+  .gm-shop-card { grid-template-columns: minmax(5rem, min(20%, 7rem)) minmax(0, 1fr) auto; }
+  .is-map-view .gm-search-tools {
+    grid-template-columns: minmax(8rem, 1fr) minmax(8.8rem, auto) repeat(2, minmax(6.5rem, auto));
+    grid-template-areas: "keyword view filter lunch";
+  }
+}
+@media (min-width: 640px) and (max-width: 1023.98px) and (max-height: 640px) {
+  .gm-search-tools {
+    grid-template-columns: minmax(8rem, 1fr) minmax(8.8rem, auto) repeat(2, minmax(6.5rem, auto));
+    grid-template-areas: "keyword view filter lunch";
+  }
 }
 
 /* 地点・プリセット・お気に入り */
@@ -3196,16 +3244,7 @@ html[data-theme="dark"] .gm-onboarding-art { mix-blend-mode: normal; border-radi
   body.gm-needs-consent #consent-modal .modal-content { border-radius: 0; border-inline: 0; }
   .gm-workspace-head > .gm-btn { min-width: 0; }
   .gm-favorite-tools + #refresh-favorites { flex: 0 0 auto; }
-  #favorite-share-slot .gm-share-panel {
-    position: fixed;
-    z-index: 1035;
-    inset-inline: 0;
-    bottom: calc(var(--gm-nav-height) + env(safe-area-inset-bottom));
-    max-height: 62dvh;
-    overflow-y: auto;
-    border-radius: var(--gm-panel-radius) var(--gm-panel-radius) 0 0;
-    box-shadow: var(--gm-shadow-lg);
-  }
+  #page-favorites .gm-workspace.has-share #favorite-share-slot { grid-row: 1; }
   #location-title { grid-column: 1 / -1; }
   .gm-shop-overview { grid-row: 1; }
   body:has(:is(#location-modal, #shop-modal).show) .gm-district { display: none; }
@@ -3227,5 +3266,39 @@ html[data-theme="dark"] .gm-onboarding-art { mix-blend-mode: normal; border-radi
 @media (max-width: 359.98px) {
   .gm-filter-radii { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .gm-detail-box .gm-feature-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .gm-bottom-nav a { font-size: 0.65rem; }
+  .gm-settings-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gm-bottom-nav a { padding-inline: 0; font-size: 0.7rem; }
+}
+
+/* 横向きや拡大表示では、残りの高さで一覧と操作欄を二重にスクロールさせない。 */
+@media (max-height: 539.98px) {
+  #page-results:not([hidden]) { flex: 0 0 auto; }
+  .gm-results-layout { flex: 0 0 auto; min-block-size: 0; }
+  .gm-results-scroll { flex: 0 0 auto; overflow: visible; overscroll-behavior: auto; }
+  #restaurant-map { flex: 0 0 auto; block-size: clamp(12rem, 48dvh, 18rem); }
+
+  :is(#shop-modal, #location-modal, #consent-modal) { top: 0; height: 100dvh; }
+  :is(#shop-modal, #location-modal, #consent-modal) .modal-dialog {
+    height: 100%;
+    min-height: 0;
+    margin: 0 auto;
+  }
+  :is(#shop-modal, #location-modal, #consent-modal) .modal-content {
+    display: block;
+    max-height: 100%;
+    overflow: auto;
+  }
+  :is(#shop-modal, #location-modal, #consent-modal) .modal-body { overflow: visible; }
+  #filter-sheet.offcanvas-bottom {
+    inset: auto 0 0;
+    width: min(100%, 49rem);
+    max-height: 100dvh;
+    margin-inline: auto;
+    overflow-y: auto;
+    transform: none;
+    transition: none;
+  }
+  #filter-sheet:not(:is(.show, .showing, .hiding)) { display: none; }
+  #filter-sheet .offcanvas-body { flex: 0 0 auto; overflow: visible; }
+  .offcanvas-backdrop { transition: none; }
 }

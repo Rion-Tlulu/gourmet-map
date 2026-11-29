@@ -185,7 +185,7 @@
   };
 
   const themeMedia = matchMedia("(prefers-color-scheme: dark)");
-  const wideMedia = matchMedia("(min-width: 1024px)");
+  const wideMedia = matchMedia("(min-width: 1024px) and (min-height: 540px)");
 
   /* ====================================
        02. 共通処理
@@ -1678,7 +1678,7 @@
   function distanceText(shop) {
     if (!Number.isFinite(shop.distanceM)) return "距離情報なし";
 
-    return `${Q.formatDistance(shop.distanceM)}・徒歩約${shop.walkingMinutes}分（概算）`;
+    return `${Q.formatDistance(shop.distanceM)}・徒歩約${shop.walkingMinutes}分`;
   }
 
   function heartButton(shop, onChange, showLabel = false) {
@@ -1738,7 +1738,7 @@
     const body = el(
       "div",
       { className: "gm-shop-body" },
-      el("h3", { className: "gm-shop-name", text: name }),
+      el("h2", { className: "gm-shop-name", text: name }),
       el("div", { className: "gm-shop-tags" },
         el("span", { className: "gm-shop-genre" }, icon(genreIcon(shop.genre)), shop.genre || "ジャンル情報なし"),
         Q.classify(shop.lunch, "lunch") === "yes"
@@ -1765,7 +1765,7 @@
       className: "gm-shop-card" + (state.previewShopId === shop.id && !isFavoritePage ? " is-selected" : ""),
       dataset: { shopId: shop.id },
       attrs: { "aria-label": name },
-    }, shopImage(shop, "card"), body, facts, actions);
+    }, shopImage(shop, "card"), body, actions, facts);
 
     return el("li", {}, article);
   }
@@ -2042,7 +2042,7 @@
 
     UI.announce(`${shop.name}、${distanceText(shop)}`);
 
-    details.focus({ preventScroll: true });
+    details.focus();
   }
 
   /* ====================================
@@ -3269,6 +3269,11 @@
 
   function bindEvents() {
     window.addEventListener("hashchange", () => run(() => navigate(currentHash())));
+    document.querySelector(".skip-link").addEventListener("click", (event) => {
+      event.preventDefault();
+      $("main-content").scrollTop = 0;
+      $("main-content").focus({ preventScroll: true });
+    });
 
     let keywordTimer;
     $("keyword").addEventListener("input", () => {
@@ -3304,7 +3309,7 @@
         // 追加された最初の店舗は、店名から読み始められる位置に出す。
         const card = $("restaurant-list").children[before];
         card?.scrollIntoView({ block: "start" });
-        card?.querySelector('[data-action="details"]')?.focus({ preventScroll: true });
+        card?.querySelector('[data-action="details"]')?.focus();
       }),
     );
 
@@ -3663,16 +3668,6 @@
     for (const node of [terms, privacy]) {
       node.removeAttribute("id");
       node.classList.remove("gm-card");
-
-      node.querySelectorAll("h2").forEach((heading) => {
-        const h4 = el("h4", { text: heading.textContent });
-        heading.replaceWith(h4);
-      });
-
-      node.querySelectorAll("h3").forEach((heading) => {
-        const h5 = el("h5", { text: heading.textContent });
-        heading.replaceWith(h5);
-      });
     }
 
     $("consent-terms").replaceChildren(...terms.childNodes);

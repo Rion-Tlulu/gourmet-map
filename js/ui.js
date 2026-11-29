@@ -140,9 +140,11 @@
       // 元の操作位置へ復帰（UX-05）
       if (
         trigger?.isConnected &&
+        trigger.getClientRects().length &&
         !trigger.closest("[hidden], .modal:not(.show), .offcanvas:not(.show)")
       ) {
-        trigger.focus();
+        trigger.scrollIntoView({ block: "nearest", inline: "nearest" });
+        trigger.focus({ preventScroll: true });
         return;
       }
 
