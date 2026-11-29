@@ -188,6 +188,9 @@ test("禁煙・お子様連れの判定", () => {
 
   assert.equal(Q.classify("全面禁煙", "nonSmoking"), "yes");
   assert.equal(Q.classify("禁煙席なし", "nonSmoking"), "no");
+  assert.equal(Q.classify("全席喫煙可", "smoking"), "yes");
+  assert.equal(Q.classify("全席禁煙（喫煙室あり）", "smoking"), "no");
+  assert.equal(Q.classify("喫煙可（要確認）", "smoking"), "unknown");
   assert.equal(Q.classify("お子様連れ歓迎", "child"), "yes");
   assert.equal(Q.classify("お子様連れOK", "child"), "yes");
   assert.equal(Q.classify("お子様連れ不可", "child"), "no");
@@ -306,6 +309,21 @@ test("想定件数に届かない応答は部分取得（ERR_PARTIAL）", async 
   assert.equal(result.complete, false);
   assert.equal(result.errorCode, "ERR_PARTIAL");
   assert.equal(result.shops.length, 40);
+});
+
+test("お気に入りは20件ずつ取得し、不正な応答を取得失敗として扱う", async () => {
+  const { GM } = loadApp(["config", "storage", "search"]);
+  const shops = shopsAround(21);
+  GM.Api = fakeApi(({ ids }) => ids.length === 20
+    ? { shops: shops.slice(0, 20), missingIds: [] }
+    : { shops: shops.slice(20) });
+
+  const result = await GM.Search.fetchFavorites({ lat: 35, lng: 135 }, shops.map(({ id }) => id));
+
+  assert.deepEqual(GM.Api.calls.map(({ ids }) => ids.length), [20, 1]);
+  assert.equal(result.shops.length, 20);
+  assert.deepEqual([...result.failedIds], [shops[20].id]);
+  assert.equal(result.errorCode, "ERR_API");
 });
 
 test("通信エラーはエラーコードと識別番号を返す", async () => {
@@ -479,7 +497,7 @@ test("項目別の初期化（DATA-02）", () => {
   assert.equal(S.getFilters(location.id).radiusM, 3000);
 
   S.resetSettings();
-  assert.equal(S.load().appSettings.theme, "system");
+  assert.equal(S.load().appSettings.theme, "light");
   assert.equal(S.load().appSettings.activeLocationId, location.id);
 });
 
@@ -577,4 +595,143 @@ test("一時障害は再試行し、入力エラーは再試行しない", async
 
   await assert.rejects(GM2.Api.request("search", {}), /ERR_INPUT/);
   assert.equal(calls, 1);
+});
+
+/* =================================
+   総合レビュー（2026/11/29）で追加したテスト
+================================== */
+
+test("先行読み込み（boot.js）の保存キーは Config.STORAGE_KEY と一致する", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+
+  const source = fs.readFileSync(path.join(__dirname, "..", "js", "boot.js"), "utf8");
+
+  const key = /localStorage\.getItem\("([^"]+)"\)/.exec(source)?.[1];
+
+  assert.equal(key, setup().Config.STORAGE_KEY);
+});
+
+test("boot.js は保存済みの表示設定を描画前に反映し、不正な値は既定値にする", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const vm = require("node:vm");
+  const { createLocalStorage } = require("./helpers.js");
+
+  function runBoot(stored) {
+    const attributes = {};
+    const classes = new Set();
+    const localStorage = createLocalStorage();
+
+    if (stored !== undefined) localStorage.setItem("gourmet-map:v1", stored);
+
+    const context = vm.createContext({
+      window: { localStorage, matchMedia: () => ({ matches: false }) },
+      document: {
+        documentElement: {
+          setAttribute: (name, value) => (attributes[name] = value),
+          classList: { add: (name) => classes.add(name) },
+        },
+      },
+    });
+
+    vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "js", "boot.js"), "utf8"), context);
+
+    return { attributes, classes };
+  }
+
+  const dark = runBoot(JSON.stringify({ appSettings: { theme: "dark", fontSize: "large", contrast: true } }));
+
+  assert.equal(dark.attributes["data-theme"], "dark");
+  assert.equal(dark.attributes["data-font-size"], "large");
+  assert.equal(dark.attributes["data-contrast"], "high");
+  assert.ok(dark.classes.has("js"));
+
+  const broken = runBoot("{not json");
+
+  assert.equal(broken.attributes["data-theme"], "light");
+  assert.equal(broken.attributes["data-font-size"], "normal");
+
+  const invalid = runBoot(JSON.stringify({ appSettings: { theme: "<script>", fontSize: "huge" } }));
+
+  assert.equal(invalid.attributes["data-theme"], "light");
+  assert.equal(invalid.attributes["data-font-size"], "normal");
+});
+
+test("状態確認（status）は同意前でも送信できる（個人データを含まない）", async () => {
+  let body = null;
+
+  const { GM } = loadApp(["config", "storage", "search", "api"], {
+    fetch: async (url, options) => {
+      body = JSON.parse(options.body);
+
+      return { ok: true, status: 200, json: async () => ({ ok: true, data: { status: "online" } }) };
+    },
+  });
+
+  const data = await GM.Api.getStatus();
+
+  assert.equal(data.status, "online");
+  assert.deepEqual({ ...body }, { action: "status" });
+});
+
+test("GASがJSON以外（ログイン画面のHTML等）を返した場合は ERR_API で再試行しない", async () => {
+  let calls = 0;
+
+  const { GM } = loadApp(["config", "storage", "search", "api"], {
+    fetch: async () => {
+      calls++;
+
+      return {
+        ok: true,
+        status: 200,
+        json: async () => {
+          throw new SyntaxError("Unexpected token <");
+        },
+      };
+    },
+  });
+
+  GM.Storage.acceptConsent();
+
+  await assert.rejects(GM.Api.request("search", {}), /ERR_API/);
+  assert.equal(calls, 1);
+});
+
+test("HTTP 429 は ERR_RATE_LIMIT、HTTP 404 は ERR_API（いずれも再試行しない）", async () => {
+  for (const [status, code] of [
+    [429, /ERR_RATE_LIMIT/],
+    [404, /ERR_API/],
+  ]) {
+    let calls = 0;
+
+    const { GM } = loadApp(["config", "storage", "search", "api"], {
+      fetch: async () => {
+        calls++;
+        return { ok: false, status, json: async () => ({}) };
+      },
+    });
+
+    GM.Storage.acceptConsent();
+
+    await assert.rejects(GM.Api.request("search", {}), code);
+    assert.equal(calls, 1);
+  }
+});
+
+test("オフライン時は通信せず ERR_OFFLINE", async () => {
+  let calls = 0;
+
+  const { GM } = loadApp(["config", "storage", "search", "api"], {
+    navigator: { onLine: false },
+    fetch: async () => {
+      calls++;
+      return { ok: true, status: 200, json: async () => ({ ok: true, data: {} }) };
+    },
+  });
+
+  GM.Storage.acceptConsent();
+
+  await assert.rejects(GM.Api.request("search", {}), /ERR_OFFLINE/);
+  assert.equal(calls, 0);
 });

@@ -147,8 +147,8 @@ test("検索：range=5・count=100・datum=world、項目は許可リストで�
   assert.match(fetched[0], /count=100/);
   assert.match(fetched[0], /datum=world/);
   assert.match(fetched[0], /format=json/);
-  assert.doesNotMatch(fetched[0], /type=lite/);
-  assert.match(fetched[0], /type=credit_card/);
+  assert.equal(new URL(fetched[0]).searchParams.has("type"), false);
+  assert.equal(new URL(fetched[0]).searchParams.has("order"), false);
 
   // APIキーは応答に含まれない
   assert.doesNotMatch(JSON.stringify(result), /test-hotpepper-key/);
@@ -360,4 +360,246 @@ test("停止の原因を判定できる（診断用）", () => {
   assert.equal(loadGas({ properties: { ...PROPS, API_ENABLED: "false" } }).gas.stopReason_(), "API_ENABLED");
   assert.equal(loadGas({ properties: { ...PROPS, SERVICE_STOPPED: "true" } }).gas.stopReason_(), "SERVICE_STOPPED");
   assert.equal(loadGas({ properties: PROPS }).gas.stopReason_(), null);
+});
+
+/* =================================
+   総合レビュー（2026/11/29）で追加した回帰テスト
+================================== */
+
+const OPS_SHEET_ROWS = {
+  "03_お知らせ": [["ID", "件名", "本文", "公開開始", "公開終了", "表示フラグ"]],
+  "04_メンテナンス": [["ID", "開始日時", "終了日時", "対象", "状態", "公開案内"]],
+  "06_エラーログ": [["日時", "requestId", "エラー分類", "処理名", "安全な要約"]],
+  "07_稼働記録": [["確認日時", "サービス", "結果", "応答時間ms", "確認方法"]],
+  "08_利用統計": [["集計日", "機能名", "件数"]],
+  "09_機能管理": [["機能キー", "有効", "更新日時"]],
+};
+
+function opsSheets(overrides = {}) {
+  const sheets = {};
+
+  for (const [name, rows] of Object.entries({ ...OPS_SHEET_ROWS, ...overrides })) {
+    sheets[name] = rows.map((row) => [...row]);
+  }
+
+  return sheets;
+}
+
+test("status も全体レート制限の対象（匿名アクセスの連打で割当量を消費させない）", () => {
+  const { gas } = loadGas({ properties: { ...PROPS, RATE_LIMIT_PER_MINUTE: "2" } });
+
+  assert.equal(JSON.parse(gas.doGet().text).ok, true);
+  assert.equal(JSON.parse(gas.doGet().text).ok, true);
+  assert.equal(JSON.parse(gas.doGet().text).errorCode, "ERR_RATE_LIMIT");
+});
+
+test("設定値は1リクエストで1回だけまとめて読み込む（Properties の割当量対策）", () => {
+  const { gas, propertyReads } = loadGas({
+    properties: PROPS,
+    fetch: () => ({ status: 200, body: JSON.stringify(hotpepperPage(1, 1, 1)) }),
+  });
+
+  assert.equal(post(gas, { action: "search", lat: 35.6812, lng: 139.7671 }).ok, true);
+
+  assert.equal(propertyReads.getProperties, 1);
+
+  for (const key of [
+    "HOTPEPPER_API_KEY",
+    "RATE_LIMIT_PER_MINUTE",
+    "MAX_CONCURRENT",
+    "DAILY_API_LIMIT",
+    "SERVICE_STOPPED",
+    "API_ENABLED",
+    "CACHE_ENABLED",
+    "CACHE_SECONDS",
+  ]) {
+    assert.equal(propertyReads.getProperty.get(key) || 0, 0, `${key} を個別に読んでいない`);
+  }
+});
+
+test("提供元が HTTP 200 で返したエラーは失敗として集計する", () => {
+  const { gas, properties, cache } = loadGas({
+    properties: PROPS,
+    fetch: () => ({ status: 200, body: JSON.stringify({ results: { error: [{ code: 1000 }] } }) }),
+  });
+
+  assert.equal(post(gas, { action: "search", lat: 35.6812, lng: 139.7671 }).errorCode, "ERR_TEMPORARY");
+  assert.equal(properties.get("USAGE_COUNT"), "1");
+  assert.equal(properties.get("USAGE_SUCCESS"), "0");
+  assert.equal(properties.get("USAGE_FAILURE"), "1");
+  assert.equal(cache.get("circuit-fail:hotpepper"), "1");
+});
+
+test("提供元の障害が5回続くとサーキットブレーカーが開き、外部APIを呼ばない（PER-04）", () => {
+  const { gas, fetched } = loadGas({ properties: PROPS, fetch: () => ({ status: 503, body: "" }) });
+
+  for (let i = 0; i < 5; i++) {
+    assert.equal(post(gas, { action: "search", lat: 35 + i * 0.01, lng: 139.7 }).errorCode, "ERR_TEMPORARY");
+  }
+
+  assert.equal(post(gas, { action: "search", lat: 35.5, lng: 139.7 }).errorCode, "ERR_TEMPORARY");
+  assert.equal(fetched.length, 5);
+  assert.equal(JSON.parse(gas.doGet().text).data.status, "degraded");
+});
+
+test("不正な本文（JSONでない・配列・空・4000文字超）は ERR_INPUT", () => {
+  const { gas, fetched } = loadGas({ properties: PROPS });
+
+  const send = (contents) => JSON.parse(gas.doPost({ postData: { contents } }).text);
+
+  assert.equal(send("{").errorCode, "ERR_INPUT");
+  assert.equal(send("[]").errorCode, "ERR_INPUT");
+  assert.equal(send("").errorCode, "ERR_INPUT");
+  assert.equal(send(JSON.stringify({ action: "status", pad: "x".repeat(4000) })).errorCode, "ERR_INPUT");
+  assert.equal(JSON.parse(gas.doPost({}).text).errorCode, "ERR_INPUT");
+  assert.equal(fetched.length, 0);
+});
+
+test("住所検索：2文字未満は外部APIを呼ばない", () => {
+  const { gas, fetched } = loadGas({ properties: PROPS });
+
+  assert.equal(post(gas, { action: "geocode", query: "a", mode: "address" }).errorCode, "ERR_INPUT");
+  assert.equal(post(gas, { action: "geocode", query: "  ", mode: "address" }).errorCode, "ERR_INPUT");
+  assert.equal(fetched.length, 0);
+});
+
+test("お気に入り有効時：ID形式・件数を検証し、重複を除いて1回で取得（FAV-02）", () => {
+  const { gas, fetched } = loadGas({
+    properties: { ...PROPS, FAVORITES_ENABLED: "true" },
+    fetch: () => ({ status: 200, body: JSON.stringify(hotpepperPage(1, 1, 1)) }),
+  });
+
+  assert.equal(post(gas, { action: "favorites", ids: ["X000000001"] }).errorCode, "ERR_INPUT");
+  assert.equal(post(gas, { action: "favorites", ids: [] }).errorCode, "ERR_INPUT");
+
+  const tooMany = Array.from({ length: 21 }, (_, i) => `J${String(i).padStart(9, "0")}`);
+
+  assert.equal(post(gas, { action: "favorites", ids: tooMany }).errorCode, "ERR_INPUT");
+  assert.equal(fetched.length, 0);
+
+  const result = post(gas, { action: "favorites", ids: ["J000000001", "J000000001", "J000000002"] });
+
+  assert.equal(result.ok, true);
+  assert.equal(result.data.shops.length, 1);
+  assert.deepEqual(result.data.missingIds, ["J000000002"]);
+  assert.equal(fetched.length, 1);
+  assert.match(fetched[0], /id=J000000001%2CJ000000002/);
+});
+
+test("シート「09_機能管理」：service 無効でメンテナンス、機能別の無効は ERR_DISABLED", () => {
+  const stopped = loadGas({
+    properties: PROPS,
+    sheets: opsSheets({ "09_機能管理": [["機能キー", "有効", "更新日時"], ["service", "FALSE", ""]] }),
+  });
+
+  assert.equal(post(stopped.gas, { action: "search", lat: 35.6812, lng: 139.7671 }).errorCode, "ERR_MAINTENANCE");
+  assert.equal(stopped.gas.stopReason_(), "FEATURE_FLAG_SERVICE");
+
+  const searchOff = loadGas({
+    properties: PROPS,
+    sheets: opsSheets({
+      "09_機能管理": [["機能キー", "有効", "更新日時"], ["search", "無効", ""], ["favorites", "有効", ""]],
+    }),
+  });
+
+  assert.equal(post(searchOff.gas, { action: "search", lat: 35.6812, lng: 139.7671 }).errorCode, "ERR_DISABLED");
+
+  const status = JSON.parse(searchOff.gas.doGet().text).data;
+
+  assert.equal(status.status, "online");
+  assert.equal(status.favoritesEnabled, true);
+});
+
+test("シート「04_メンテナンス」の実施中の予定でメンテナンス扱い（案内文は公開用の項目のみ）", () => {
+  const { gas } = loadGas({
+    properties: PROPS,
+    sheets: opsSheets({
+      "04_メンテナンス": [
+        ["ID", "開始日時", "終了日時", "対象", "状態", "公開案内"],
+        ["M1", "", "", "全体", "実施中", "設定変更のため停止しています"],
+      ],
+    }),
+  });
+
+  assert.equal(post(gas, { action: "search", lat: 35.6812, lng: 139.7671 }).errorCode, "ERR_MAINTENANCE");
+
+  const status = JSON.parse(gas.doGet().text).data;
+
+  assert.equal(status.status, "maintenance");
+  assert.equal(status.maintenance.message, "設定変更のため停止しています");
+  assert.equal(gas.stopReason_(), "MAINTENANCE_SHEET");
+});
+
+test("状態確認ではスプレッドシートを1回だけ開く（同一実行内で再利用）", () => {
+  const { gas, spreadsheetOpens } = loadGas({ properties: PROPS, sheets: opsSheets() });
+
+  assert.equal(JSON.parse(gas.doGet().text).ok, true);
+  assert.equal(spreadsheetOpens.length, 1);
+});
+
+test("エラーは分類・識別番号のみをログに残し、旧エラーシートへは書き込まない", () => {
+  const { gas, sheets, warnings } = loadGas({
+    properties: PROPS,
+    sheets: opsSheets(),
+    fetch: () => ({ status: 503, body: "" }),
+  });
+
+  const result = post(gas, { action: "search", lat: 35.6812, lng: 139.7671 });
+
+  assert.equal(sheets.get("06_エラーログ").data.length, 1);
+  assert.deepEqual(warnings.map((entry) => JSON.parse(entry)), [
+    { requestId: result.requestId, action: "search", errorCode: "ERR_TEMPORARY" },
+  ]);
+});
+
+test("SPREADSHEET_ID はURL全体が設定されていてもIDを取り出す", () => {
+  const id = "1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abc";
+
+  assert.equal(loadGas({ properties: { SPREADSHEET_ID: id } }).gas.spreadsheetId_(), id);
+  assert.equal(
+    loadGas({
+      properties: { SPREADSHEET_ID: `https://docs.google.com/spreadsheets/d/${id}/edit#gid=0` },
+    }).gas.spreadsheetId_(),
+    id,
+  );
+  assert.throws(() => loadGas({ properties: {} }).gas.spreadsheetId_(), /ERR_CONFIG/);
+});
+
+test("運用セットアップはAPI利用管理だけを作り、繰り返し実行しても既存行を保持", () => {
+  const previousLog = [["日時", "分類"], ["2000-01-01", "ERR_API"]];
+  const { gas, sheets } = loadGas({ properties: PROPS, sheets: { "06_エラーログ": previousLog } });
+  gas.setupOperations();
+  assert.deepEqual([...sheets.keys()], ["06_エラーログ", "05_API利用管理"]);
+  const usage = sheets.get("05_API利用管理");
+  const headers = Array.from(usage.data[0]);
+  assert.deepEqual(headers.slice(-3), ["日次上限", "最終通信日時", "状態"]);
+  usage.getRange(2, 1).setValues([["2000-01-01"]]);
+  gas.setupOperations();
+  assert.equal(usage.data[1][0], "2000-01-01");
+  assert.deepEqual(sheets.get("06_エラーログ").data, previousLog);
+});
+
+test("店舗・住所検索の日次予算を分け、APIごとの集計行を更新", () => {
+  const { gas, sheets, properties } = loadGas({
+    properties: { ...PROPS, DAILY_API_LIMIT: "1", DAILY_GEOCODE_LIMIT: "2" },
+    sheets: {},
+    fetch: (url) => ({
+      status: 200,
+      body: JSON.stringify(url.includes("geoapify") ? { features: [] } : hotpepperPage(1, 1, 1)),
+    }),
+  });
+  gas.setupOperations();
+  assert.equal(post(gas, { action: "geocode", mode: "station", query: "東三国駅" }).ok, true);
+  assert.equal(post(gas, { action: "search", lat: 34.74, lng: 135.50 }).ok, true);
+  assert.equal(post(gas, { action: "search", lat: 34.75, lng: 135.50 }).errorCode, "ERR_RATE_LIMIT");
+  assert.equal(properties.get("USAGE_COUNT"), "1");
+  assert.equal(properties.get("GEO_USAGE_COUNT"), "1");
+  gas.recordApiUsage();
+  gas.recordApiUsage();
+  const rows = sheets.get("05_API利用管理").data;
+  assert.equal(rows.length, 3);
+  assert.deepEqual(rows[1].slice(1, 7), ["ホットペッパーグルメ", 1, 1, 0, "到達", 1]);
+  assert.equal(rows[1][8], "上限到達");
+  assert.deepEqual(rows[2].slice(1, 7), ["Geoapify", 1, 1, 0, "", 2]);
+  assert.equal(rows[2][8], "正常");
 });

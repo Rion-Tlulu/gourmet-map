@@ -1,3 +1,10 @@
+/**
+ * 画面部品の共通処理（要素生成・読み上げ通知・モーダル・トースト・確認ダイアログ）
+ *
+ * - 外部データは el() の text（textContent）で描画し、innerHTML は使用しない（SEC-03）。
+ * - Bootstrap を読み込めない場合も、簡易的にモーダルを開閉できるようにしている。
+ * 依存：Bootstrap（CDN、任意）
+ */
 (function (GM) {
   "use strict";
 

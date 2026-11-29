@@ -1,3 +1,11 @@
+/**
+ * 設定値（画面・検索・通信・保存の定数）
+ *
+ * - すべてのモジュールが window.GourmetMap.Config として参照する。最初に読み込むこと。
+ * - ここに書いた値は GitHub Pages で誰でも閲覧できる。APIキーなどの秘密情報は書かない
+ *   （秘密情報は GAS の Script Properties で管理する）。
+ * - GAS を新しくデプロイして URL が変わった場合は GAS_URL を更新する。
+ */
 (function () {
   "use strict";
 
@@ -5,7 +13,7 @@
 
   window.GourmetMap.Config = Object.freeze({
     APP_NAME: "グルメマップ",
-    APP_VERSION: "0.1.0",
+    APP_VERSION: "1.0.0",
 
     // GASのデプロイURL（公開してよい値。APIキーはGASのScript Propertiesで管理）
     GAS_URL:
@@ -17,7 +25,7 @@
 
     // 利用規約・プライバシーポリシーの版（変更時は再同意）
     TERMS_VERSION: "1.0.0",
-    PRIVACY_VERSION: "1.0.0",
+    PRIVACY_VERSION: "1.0.1",
 
     // 距離（SR-01／SR-02）
     EARTH_RADIUS_M: 6371000,

@@ -1,6 +1,6 @@
 # 改行コードを LF に統一する
 # Windows（core.autocrlf=true）でも作業フォルダを LF にし、
-# Tailwind の生成結果（css/tailwind.css）を CI（Linux）と一致させる。
+# Tailwind の生成結果（css/app.css）を CI（Linux）と一致させる。
 * text=auto eol=lf
 
 # バイナリ
