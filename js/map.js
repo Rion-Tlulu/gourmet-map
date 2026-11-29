@@ -201,12 +201,16 @@
 
     restaurantMap = L.map("restaurant-map", {
       zoomControl: true,
+      zoomAnimation: false,
       scrollWheelZoom: false,
       keyboard: true,
     }).setView([location.lat, location.lng], C.MAP_ZOOM);
 
     setupMapA11y(restaurantMap, "店舗地図");
-    restaurantMap.zoomControl.setPosition("bottomright");
+    document.getElementById("map-toolbar").append(
+      restaurantMap.zoomControl.getContainer(),
+      addRecenterControl(restaurantMap).getContainer(),
+    );
     if (typeof ResizeObserver === "function") {
       restaurantResizeObserver = new ResizeObserver(() => {
         restaurantMap?.invalidateSize({ debounceMoveend: true });
@@ -227,8 +231,6 @@
         : L.layerGroup();
 
     restaurantMarkers.addTo(restaurantMap);
-
-    addRecenterControl(restaurantMap);
 
     return restaurantMap;
   }
@@ -254,7 +256,7 @@
           L.DomEvent.preventDefault(event);
 
           if (radiusCircle) {
-            map.fitBounds(radiusCircle.getBounds(), { padding: [16, 16] });
+            map.fitBounds(radiusCircle.getBounds(), { padding: [24, 24], animate: false });
           }
         });
 
@@ -262,7 +264,7 @@
       },
     });
 
-    new Recenter().addTo(map);
+    return new Recenter().addTo(map);
   }
 
   function showRestaurants(location, shops, radiusM, favoriteIds, onSelect, fit = true, onPreview = null) {
@@ -346,7 +348,7 @@
 
     if (fit) {
       map.fitBounds(radiusCircle.getBounds(), {
-        padding: [16, 16],
+        padding: [24, 24],
         animate: false,
       });
     }
