@@ -2,6 +2,11 @@
  * 表示設定の先行適用
  * CSPでインラインスクリプトを禁止しているため、外部ファイルとして
  * <head>内で同期読み込みし、描画前にテーマ・文字サイズを反映する。
+ *
+ * ※ config.js より先に読み込むため、保存キー "gourmet-map:v1" を直接記載している。
+ *    js/config.js の STORAGE_KEY を変更する場合は、ここも同じ値に変更すること
+ *    （test/unit.test.js で一致を確認している）。
+ * ※ 古いブラウザでも描画前に確実に動くよう、意図的に var・ES5 の書き方にしている。
  */
 (function () {
   "use strict";
@@ -22,7 +27,7 @@
 
   var theme = ["light", "dark", "system"].indexOf(settings.theme) >= 0
     ? settings.theme
-    : "system";
+    : "light";
 
   var dark =
     theme === "dark" ||

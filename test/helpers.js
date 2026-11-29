@@ -64,21 +64,71 @@ function loadApp(files = ["config", "storage", "search", "api"], overrides = {})
 }
 
 /**
+ * 模擬シート（値は2次元配列で保持。1行目はヘッダー）
+ * GAS の Sheet のうち、本プロジェクトで使用するメソッドのみを実装する。
+ */
+function createSheet(rows = []) {
+  const data = rows.map((row) => [...row]);
+
+  const range = (row, column, numRows = 1, numColumns = 1) => ({
+    getValues: () =>
+      Array.from({ length: numRows }, (_, r) =>
+        Array.from({ length: numColumns }, (_, c) => data[row - 1 + r]?.[column - 1 + c] ?? ""),
+      ),
+    setValues: (values) => {
+      values.forEach((values2, r) => {
+        data[row - 1 + r] = data[row - 1 + r] || [];
+        values2.forEach((value, c) => {
+          data[row - 1 + r][column - 1 + c] = value;
+        });
+      });
+    },
+    setNumberFormat: () => undefined,
+    setBackground() { return this; },
+    setFontColor() { return this; },
+    setFontWeight() { return this; },
+  });
+
+  return {
+    data,
+    getLastRow: () => data.length,
+    getRange: range,
+    getDataRange: () => range(1, 1, data.length, Math.max(0, ...data.map((row) => row.length))),
+    setFrozenRows: () => undefined,
+    autoResizeColumns: () => undefined,
+  };
+}
+
+/**
  * GASスクリプトを模擬サービス上で読み込む
+ *
+ * mocks.properties  Script Properties の初期値
+ * mocks.fetch       UrlFetchApp.fetch の模擬応答（url → { status, body }）
+ * mocks.sheets      管理用スプレッドシートの模擬データ（シート名 → 2次元配列）。
+ *                   省略時は openById が失敗する（シートに接続できない状態）
  */
 function loadGas(mocks = {}) {
   const properties = new Map(Object.entries(mocks.properties || {}));
   const cache = new Map();
 
+  // Properties の読み取り回数（割当量の確認用。キーごと）
+  const propertyReads = { getProperty: new Map(), getProperties: 0 };
+
   const PropertiesService = {
     getScriptProperties: () => ({
-      getProperty: (key) => (properties.has(key) ? properties.get(key) : null),
+      getProperty: (key) => {
+        propertyReads.getProperty.set(key, (propertyReads.getProperty.get(key) || 0) + 1);
+        return properties.has(key) ? properties.get(key) : null;
+      },
       setProperty: (key, value) => properties.set(key, String(value)),
       setProperties: (values) => {
         for (const [key, value] of Object.entries(values)) properties.set(key, String(value));
       },
       deleteProperty: (key) => properties.delete(key),
-      getProperties: () => Object.fromEntries(properties),
+      getProperties: () => {
+        propertyReads.getProperties++;
+        return Object.fromEntries(properties);
+      },
     }),
   };
 
@@ -136,10 +186,30 @@ function loadGas(mocks = {}) {
     }),
   };
 
+  const sheets = mocks.sheets
+    ? new Map(Object.entries(mocks.sheets).map(([name, rows]) => [name, createSheet(rows)]))
+    : null;
+
+  const spreadsheetOpens = [];
+  const warnings = [];
+
   const SpreadsheetApp = {
-    openById: () => {
-      throw new Error("ERR_CONFIG");
+    openById: (id) => {
+      spreadsheetOpens.push(id);
+
+      if (!sheets) throw new Error("ERR_CONFIG");
+
+      return {
+        getSheetByName: (name) => sheets.get(name) || null,
+        insertSheet: (name) => {
+          const sheet = createSheet();
+          sheets.set(name, sheet);
+          return sheet;
+        },
+        setSpreadsheetTimeZone: () => undefined,
+      };
     },
+    flush: () => undefined,
   };
 
   const context = vm.createContext({
@@ -150,8 +220,7 @@ function loadGas(mocks = {}) {
     Utilities,
     ContentService,
     SpreadsheetApp,
-    MailApp: { getRemainingDailyQuota: () => 0 },
-    console: { warn() {}, log() {} },
+    console: { warn: (message) => warnings.push(message), log() {} },
   });
 
   for (const name of ["Code.gs", "Operations.gs"]) {
@@ -160,7 +229,7 @@ function loadGas(mocks = {}) {
     vm.runInContext(fs.readFileSync(file, "utf8"), context, { filename: file });
   }
 
-  return { gas: context, properties, cache, fetched };
+  return { gas: context, properties, cache, fetched, sheets, spreadsheetOpens, propertyReads, warnings };
 }
 
-module.exports = { loadApp, loadGas, createLocalStorage };
+module.exports = { loadApp, loadGas, createLocalStorage, createSheet };

@@ -1,3 +1,11 @@
+/**
+ * 店舗の取得・距離計算・絞り込み・並び替え（画面に依存しない処理）
+ *
+ * - 店舗検索は登録地点から近い順に最大100件を1回だけ取得する（API-01〜06）。
+ * - 絞り込みは取得済みの店舗のみを対象にし、追加の通信は行わない（SR-09）。
+ * - 設備条件は自由記述を「あり／なし／不明」に分類し、不明は条件に合致させない（SR-07）。
+ * 依存：config.js・api.js
+ */
 (function (GM) {
   "use strict";
 
@@ -9,6 +17,7 @@
     card: "カード可",
     parking: "駐車場あり",
     nonSmoking: "禁煙席あり",
+    smoking: "喫煙可",
     barrierFree: "バリアフリー",
     privateRoom: "個室あり",
     wifi: "Wi-Fiあり",
@@ -23,6 +32,7 @@
     card: "card",
     parking: "parking",
     nonSmoking: "nonSmoking",
+    smoking: "nonSmoking",
     barrierFree: "barrierFree",
     privateRoom: "privateRoom",
     wifi: "wifi",
@@ -264,6 +274,12 @@
       return "unknown";
     }
 
+    if (condition === "smoking") {
+      if (/^(全面禁煙|全席禁煙|喫煙不可|喫煙禁止)/.test(text)) return "no";
+      if (/^(全面喫煙可|全席喫煙可|喫煙可|分煙|一部禁煙)/.test(text) && !AMBIGUOUS.test(text)) return "yes";
+      return "unknown";
+    }
+
     // お子様連れ対応
     if (condition === "child") {
       if (/不可|お断り|ng/.test(text)) return "no";
@@ -441,6 +457,9 @@
 
       try {
         const result = await GM.Api.request("favorites", { ids: batch }, options);
+        if (!Array.isArray(result?.shops) || !Array.isArray(result.missingIds)) {
+          throw new Error("ERR_API");
+        }
 
         shops.push(...result.shops.map((shop) => withDistance(shop, location)));
 
@@ -483,6 +502,7 @@
     getGenres,
     classify,
     conditionValue,
+    sortShops,
     filter,
     isDefaultFilters,
     countActiveFilters,

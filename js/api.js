@@ -1,3 +1,12 @@
+/**
+ * GAS Webアプリとの通信（タイムアウト・再試行・エラーコードの統一）
+ *
+ * - GAS は HTTP ステータスでエラーを返せないため、応答本文の ok / errorCode で判定する。
+ * - プリフライト（CORS の事前確認）を避けるため Content-Type は text/plain で送信する。
+ *   no-cors には変更しないこと（応答を読めなくなる）。
+ * - 利用規約への同意前は status 以外を送信しない（利用者の座標・入力を外部へ送らない）。
+ * 依存：config.js・storage.js
+ */
 (function (GM) {
   "use strict";
 

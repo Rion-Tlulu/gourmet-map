@@ -10,6 +10,17 @@
  * APIキー等は Script Properties に保存し、コード・ログ・応答に含めない（SYS-02）。
  * 応答は { ok, data, errorCode, requestId, fetchedAt, complete } 形式（SYS-03）。
  *
+ * ▼ ファイル構成（GAS では全ファイルが同じグローバル領域を共有する）
+ *   Code.gs       公開Webアプリの入口（doGet/doPost）・制限・外部API・応答
+ *   Operations.gs 管理者・トリガー用（API利用集計・診断）
+ *   Code.gs から Operations.gs の spreadsheet_()・writeSafeError_() を呼び出している。
+ *
+ * ▼ 修正時の注意
+ *   - 公開操作を増やす場合は ALLOWED_ACTIONS と handleRequest_ の switch の両方を変更し、
+ *     入力検証・レート制限・日次予算の対象になっているかを確認する（管理操作は公開しない）。
+ *   - 返却項目を増やす場合は mapShop_（許可リスト）に追加し、SHOP_SCHEMA を上げる。
+ *   - test/gas.test.js で模擬サービス上の動作を確認してから反映する。
+ *
  * ▼ Script Properties（必須）
  *   HOTPEPPER_API_KEY   ホットペッパーWebサービスのAPIキー
  *   GEOAPIFY_API_KEY    GeoapifyのAPIキー
@@ -17,7 +28,8 @@
  * ▼ Script Properties（任意・初期値）
  *   RATE_LIMIT_PER_MINUTE  全体の1分あたり受付数（120）
  *   MAX_CONCURRENT         同時処理数の上限（10）
- *   DAILY_API_LIMIT        外部API呼出の日次上限（100）
+ *   DAILY_API_LIMIT        ホットペッパーグルメAPIの日次上限（100）
+ *   DAILY_GEOCODE_LIMIT    Geoapify APIの日次上限（100）
  *   SERVICE_STOPPED        "true" で全機能を停止（停止フラグ）
  * ▼ 旧版との互換（設定済みの場合のみ有効）
  *   API_ENABLED            "false" で全機能を停止（メンテナンス）
@@ -39,10 +51,8 @@ const ALLOWED_ACTIONS = ["status", "search", "geocode", "favorites"];
 const SEARCH_RANGE = 5; // 3000m
 // 店舗検索は1回の呼び出しで近い順に最大100件のみ（ページングしない）
 const PAGE_SIZE = 100;
-// type=credit_card：標準の全項目に「利用できるカードの種類」を付加（電話番号はAPIの返却項目にない）
-const RESPONSE_TYPE = "credit_card";
 // 返却項目を変えたら更新（古い形式のキャッシュを使わない）
-const SHOP_SCHEMA = 2;
+const SHOP_SCHEMA = 3;
 const MAX_BODY_LENGTH = 4000;
 
 const CACHE_TTL_SECONDS = 30 * 60; // PER-01（暫定30分）
@@ -68,8 +78,27 @@ function properties_() {
   return PropertiesService.getScriptProperties();
 }
 
+/**
+ * 公開リクエスト処理中に使う設定値のスナップショット（handleRequest_ の中でのみ有効）
+ *
+ * Script Properties の読み書きには1日あたりの割当量がある（無料アカウントは 50,000 回）。
+ * 1リクエストで設定値を十数回読むと割当量をすぐに消費するため、
+ * リクエストの最初に getProperties() で1回だけ読み込み、以降はこの値を参照する。
+ *
+ * ※ 利用回数のカウンター（USAGE_*・GEO_USAGE_*）は同時実行で値が変わるため対象外。
+ *    reserveExternalCall_ などはロック内で props.getProperty() により最新値を直接読む。
+ * ※ GAS は実行ごとにグローバル変数を初期化するため、別のリクエストに値が残ることはない。
+ */
+let requestPropertiesSnapshot_ = null;
+
 function getProperty_(key, fallback) {
-  const raw = properties_().getProperty(key);
+  const snapshot = requestPropertiesSnapshot_;
+
+  const raw = snapshot
+    ? Object.prototype.hasOwnProperty.call(snapshot, key)
+      ? snapshot[key]
+      : null
+    : properties_().getProperty(key);
 
   // 前後の空白・改行は入力ミスとして除去
   const value = raw === null ? null : String(raw).trim();
@@ -132,6 +161,15 @@ function doPost(e) {
   return handleRequest_(params);
 }
 
+/**
+ * 公開リクエストの共通処理
+ *
+ * 処理順：操作名の検証 → 停止・機能フラグ → 全体レート制限 → 同時実行枠 → 各操作 → 応答
+ * 例外はすべてここで捕捉し、エラーコード（ERR_*）と requestId のみを返す（内部情報は返さない）。
+ *
+ * @param {Object} params 解析済みのリクエスト本文（action と各操作の引数）
+ * @return {GoogleAppsScript.Content.TextOutput} JSON 応答
+ */
 function handleRequest_(params) {
   const requestId = newRequestId_();
 
@@ -140,13 +178,22 @@ function handleRequest_(params) {
   let slotTaken = false;
 
   try {
+    // 設定値はリクエストごとに1回だけ読み込む（Properties の割当量対策）
+    requestPropertiesSnapshot_ = properties_().getProperties();
+
     action = params.action;
 
     if (ALLOWED_ACTIONS.indexOf(action) < 0) {
       throw new Error("ERR_INPUT");
     }
 
-    if (action !== "status") {
+    if (action === "status") {
+      // status は匿名の GET でも呼べるため、全体レート制限の対象にする。
+      // 制限しないと大量アクセスでロック取得が繰り返され、
+      // Properties の割当量を使い切って検索まで停止するおそれがある。
+      // メンテナンス中でも状態を返せるよう、停止フラグの確認は行わない。
+      checkRateLimit_();
+    } else {
       ensureServiceAvailable_(action);
       checkRateLimit_();
       slotTaken = acquireSlot_();
@@ -171,8 +218,6 @@ function handleRequest_(params) {
         throw new Error("ERR_INPUT");
     }
 
-    countFeature_(action);
-
     return respond_({
       ok: true,
       data: data,
@@ -194,6 +239,8 @@ function handleRequest_(params) {
     return respond_(errorBody_(requestId, action, code));
   } finally {
     if (slotTaken) releaseSlot_();
+
+    requestPropertiesSnapshot_ = null;
   }
 }
 
@@ -452,84 +499,91 @@ function today_() {
   return Utilities.formatDate(new Date(), "Asia/Tokyo", "yyyy-MM-dd");
 }
 
-// 外部API呼出の事前予約（日次予算）
-function reserveExternalCall_() {
-  const limit = numberProperty_("DAILY_API_LIMIT", DEFAULTS.DAILY_API_LIMIT);
+function usagePrefix_(service) {
+  return service === "geoapify" ? "GEO_USAGE_" : "USAGE_";
+}
 
-  withLock_(function () {
+function readUsage_(props, prefix) {
+  const limitKey = prefix === "GEO_USAGE_" ? "DAILY_GEOCODE_LIMIT" : "DAILY_API_LIMIT";
+  return {
+    date: props.getProperty(prefix + "DATE"),
+    count: Number(props.getProperty(prefix + "COUNT") || "0"),
+    success: Number(props.getProperty(prefix + "SUCCESS") || "0"),
+    failure: Number(props.getProperty(prefix + "FAILURE") || "0"),
+    limitHit: Number(props.getProperty(prefix + "LIMIT_HIT") || "0"),
+    lastAt: props.getProperty(prefix + "LAST_AT") || "",
+    lastStatus: props.getProperty(prefix + "LAST_STATUS") || "",
+    limit: numberProperty_(limitKey, DEFAULTS.DAILY_API_LIMIT),
+  };
+}
+
+// APIごとの実呼出を予約する。JSTの日付切替と上限判定は同じロック内で行う。
+function reserveExternalCall_(service) {
+  const prefix = usagePrefix_(service);
+  return withLock_(function () {
     const props = properties_();
-
     const date = today_();
+    const current = readUsage_(props, prefix);
 
-    const previousDate = props.getProperty("USAGE_DATE");
-
-    if (previousDate !== date) {
-      // 日付が変わった場合は前日分を退避（Operations.gs の集計で記録）
-      if (previousDate) {
-        props.setProperty(
-          "USAGE_PREV",
-          JSON.stringify({
-            date: previousDate,
-            count: Number(props.getProperty("USAGE_COUNT") || "0"),
-            success: Number(props.getProperty("USAGE_SUCCESS") || "0"),
-            failure: Number(props.getProperty("USAGE_FAILURE") || "0"),
-            limitHit: Number(props.getProperty("USAGE_LIMIT_HIT") || "0"),
-          }),
-        );
+    if (current.date !== date) {
+      if (current.date) {
+        props.setProperty(prefix + "PREV", JSON.stringify(current));
       }
 
       props.setProperties({
-        USAGE_DATE: date,
-        USAGE_COUNT: "0",
-        USAGE_SUCCESS: "0",
-        USAGE_FAILURE: "0",
-        USAGE_LIMIT_HIT: "0",
+        [prefix + "DATE"]: date,
+        [prefix + "COUNT"]: "0",
+        [prefix + "SUCCESS"]: "0",
+        [prefix + "FAILURE"]: "0",
+        [prefix + "LIMIT_HIT"]: "0",
+        [prefix + "LAST_AT"]: "",
+        [prefix + "LAST_STATUS"]: "",
       });
+      current.count = 0;
+      current.limitHit = 0;
     }
 
-    const count = Number(props.getProperty("USAGE_COUNT") || "0");
-
-    if (count >= limit) {
-      props.setProperty(
-        "USAGE_LIMIT_HIT",
-        String(Number(props.getProperty("USAGE_LIMIT_HIT") || "0") + 1),
-      );
-
+    if (current.count >= current.limit) {
+      props.setProperties({
+        [prefix + "LIMIT_HIT"]: String(current.limitHit + 1),
+        [prefix + "LAST_STATUS"]: "上限到達",
+      });
       throw new Error("ERR_RATE_LIMIT");
     }
 
-    props.setProperty("USAGE_COUNT", String(count + 1));
+    props.setProperties({
+      [prefix + "COUNT"]: String(current.count + 1),
+      [prefix + "LAST_AT"]: new Date().toISOString(),
+    });
+    return date;
   });
 }
 
-function recordExternalResult_(success) {
+function recordExternalResult_(service, date, success) {
+  const prefix = usagePrefix_(service);
   try {
     withLock_(function () {
       const props = properties_();
+      const status = success ? "正常" : "失敗";
+      const field = success ? "success" : "failure";
+      if (props.getProperty(prefix + "DATE") !== date) {
+        const previous = JSON.parse(props.getProperty(prefix + "PREV") || "null");
+        if (previous?.date === date) {
+          previous[field]++;
+          if (!previous.limitHit) previous.lastStatus = status;
+          props.setProperty(prefix + "PREV", JSON.stringify(previous));
+        }
+        return;
+      }
 
-      const key = success ? "USAGE_SUCCESS" : "USAGE_FAILURE";
-
+      const key = prefix + field.toUpperCase();
       props.setProperty(key, String(Number(props.getProperty(key) || "0") + 1));
+      if (Number(props.getProperty(prefix + "LIMIT_HIT") || "0") === 0) {
+        props.setProperty(prefix + "LAST_STATUS", status);
+      }
     });
   } catch (error) {
-    // 集計の失敗で応答を止めない
-  }
-}
-
-// 機能別の利用件数（個人を識別しない集計：08_利用統計へ日次で転記）
-function countFeature_(action) {
-  if (ALLOWED_ACTIONS.indexOf(action) < 0) return;
-
-  try {
-    withLock_(function () {
-      const props = properties_();
-
-      const key = "STAT_" + today_() + "_" + action;
-
-      props.setProperty(key, String(Number(props.getProperty(key) || "0") + 1));
-    });
-  } catch (error) {
-    // 集計の失敗で応答を止めない
+    // 集計の失敗でAPI応答を止めない
   }
 }
 
@@ -572,12 +626,26 @@ function buildQuery_(params) {
     .join("&");
 }
 
-function fetchJson_(service, url) {
+/**
+ * 外部APIを1回呼び出して JSON を返す
+ *
+ * - 呼び出し前に日次予算を予約する（予約できなければ ERR_RATE_LIMIT。外部へは送信しない）
+ * - URL にはAPIキーが含まれるため、URL・応答本文・例外の内容をログに出さない（SEC-07）
+ * - 成功・失敗は 05_API利用管理 の集計とサーキットブレーカーに反映する
+ *
+ * @param {string} service サービス名（"hotpepper" / "geoapify"。サーキットブレーカーの単位）
+ * @param {string} url 呼び出すURL（APIキーを含む）
+ * @param {function(Object): ?string=} detectApiError
+ *     HTTP 200 で返る提供元のエラーを判定する関数。エラーなら ERR_* を、正常なら null を返す
+ * @return {Object} 解析済みの JSON
+ * @throws {Error} ERR_RATE_LIMIT / ERR_TEMPORARY / ERR_CONFIG / ERR_INPUT / ERR_API
+ */
+function fetchJson_(service, url, detectApiError) {
   if (circuitOpen_(service)) {
     throw new Error("ERR_TEMPORARY");
   }
 
-  reserveExternalCall_();
+  const usageDate = reserveExternalCall_(service);
 
   let response;
 
@@ -589,7 +657,7 @@ function fetchJson_(service, url) {
     });
   } catch (error) {
     recordCircuit_(service, false);
-    recordExternalResult_(false);
+    recordExternalResult_(service, usageDate, false);
 
     throw new Error("ERR_TEMPORARY");
   }
@@ -597,37 +665,51 @@ function fetchJson_(service, url) {
   const status = response.getResponseCode();
 
   if (status === 429) {
-    recordExternalResult_(false);
+    recordExternalResult_(service, usageDate, false);
     throw new Error("ERR_RATE_LIMIT");
   }
 
   if (status >= 500) {
     recordCircuit_(service, false);
-    recordExternalResult_(false);
+    recordExternalResult_(service, usageDate, false);
     throw new Error("ERR_TEMPORARY");
   }
 
   if (status === 401 || status === 403) {
-    recordExternalResult_(false);
+    recordExternalResult_(service, usageDate, false);
     throw new Error("ERR_CONFIG");
   }
 
   if (status !== 200) {
-    recordExternalResult_(false);
+    recordExternalResult_(service, usageDate, false);
     throw new Error("ERR_API");
   }
+
+  let json;
 
   try {
-    const json = JSON.parse(response.getContentText("UTF-8"));
-
-    recordCircuit_(service, true);
-    recordExternalResult_(true);
-
-    return json;
+    json = JSON.parse(response.getContentText("UTF-8"));
   } catch (error) {
-    recordExternalResult_(false);
+    recordExternalResult_(service, usageDate, false);
     throw new Error("ERR_API");
   }
+
+  // 提供元が HTTP 200 でエラー本文を返した場合も「失敗」として集計する
+  // （成功として数えると、利用統計とサーキットブレーカーが実態と合わなくなる）
+  const apiError = typeof detectApiError === "function" ? detectApiError(json) : null;
+
+  if (apiError) {
+    if (apiError === "ERR_TEMPORARY") recordCircuit_(service, false);
+
+    recordExternalResult_(service, usageDate, false);
+
+    throw new Error(apiError);
+  }
+
+  recordCircuit_(service, true);
+  recordExternalResult_(service, usageDate, true);
+
+  return json;
 }
 
 /* ========================================
@@ -824,6 +906,13 @@ function mapShop_(shop) {
   };
 }
 
+/**
+ * ホットペッパーが HTTP 200 で返すエラー（results.error[].code）を分類する
+ * 1000：サーバー障害 → ERR_TEMPORARY／2000：APIキーの誤り → ERR_CONFIG／3000：パラメータ不正 → ERR_INPUT
+ *
+ * @param {Object} json 応答本文
+ * @return {?string} エラーコード。エラーでなければ null
+ */
 function hotpepperError_(json) {
   const results = json && json.results;
 
@@ -854,7 +943,7 @@ function searchShops_(params) {
   // 座標はそのまま保存せずハッシュ化したキーで一時保持
   const key =
     "hp:" + hashKey_(
-      [lat.toFixed(6), lng.toFixed(6), SEARCH_RANGE, PAGE_SIZE, start, RESPONSE_TYPE, SHOP_SCHEMA].join(":"),
+      [lat.toFixed(6), lng.toFixed(6), SEARCH_RANGE, PAGE_SIZE, start, SHOP_SCHEMA].join(":"),
     );
 
   const cached = cacheGet_(key);
@@ -876,15 +965,10 @@ function searchShops_(params) {
       datum: "world",
       count: PAGE_SIZE,
       start: start,
-      type: RESPONSE_TYPE,
       format: "json",
     });
 
-  const json = fetchJson_("hotpepper", url);
-
-  const apiError = hotpepperError_(json);
-
-  if (apiError) throw new Error(apiError);
+  const json = fetchJson_("hotpepper", url, hotpepperError_);
 
   const results = json && json.results;
 
@@ -954,15 +1038,10 @@ function searchFavorites_(params) {
       key: requireProperty_("HOTPEPPER_API_KEY"),
       id: unique.join(","),
       count: 20,
-      type: RESPONSE_TYPE,
       format: "json",
     });
 
-  const json = fetchJson_("hotpepper", url);
-
-  const apiError = hotpepperError_(json);
-
-  if (apiError) throw new Error(apiError);
+  const json = fetchJson_("hotpepper", url, hotpepperError_);
 
   const shops = ((json.results && json.results.shop) || []).map(mapShop_);
 
@@ -1091,51 +1170,22 @@ function publicNotices_() {
 }
 
 function readServiceStatus_() {
-  try {
-    const sheet = spreadsheet_().getSheetByName("07_稼働記録");
+  const props = properties_();
+  const date = today_();
 
-    if (!sheet || sheet.getLastRow() < 2) return [];
-
-    const count = Math.min(sheet.getLastRow() - 1, 300);
-
-    const rows = sheet.getRange(sheet.getLastRow() - count + 1, 1, count, 4).getValues();
-
-    const services = {};
-
-    rows.forEach(function (row) {
-      const name = cleanText_(row[1], 50);
-
-      if (!name) return;
-
-      if (!services[name]) {
-        services[name] = { name: name, total: 0, success: 0 };
-      }
-
-      const entry = services[name];
-
-      entry.total++;
-
-      if (row[2] === "success") entry.success++;
-
-      entry.status = row[2] === "success" ? "success" : "failure";
-      entry.checkedAt = row[0] ? new Date(row[0]).toISOString() : null;
-      entry.responseMs = Number(row[3]);
-    });
-
-    return Object.keys(services).map(function (name) {
-      const entry = services[name];
-
-      return {
-        name: entry.name,
-        status: entry.status,
-        checkedAt: entry.checkedAt,
-        responseMs: isFinite(entry.responseMs) ? Math.round(entry.responseMs) : null,
-        successRate: entry.total ? Math.round((entry.success / entry.total) * 1000) / 10 : null,
-      };
-    });
-  } catch (error) {
-    return [];
-  }
+  return [["hotpepper", "ホットペッパーグルメ"], ["geoapify", "Geoapify"]].map(function (entry) {
+    const usage = readUsage_(props, usagePrefix_(entry[0]));
+    const completed = usage.success + usage.failure;
+    const fresh = usage.date === date;
+    return {
+      name: entry[1],
+      status: circuitOpen_(entry[0]) || (fresh && usage.lastStatus === "失敗")
+        ? "failure" : fresh && completed > 0 ? "success" : "unknown",
+      checkedAt: usage.lastAt || null,
+      responseMs: null,
+      successRate: fresh && completed ? Math.round((usage.success / completed) * 1000) / 10 : null,
+    };
+  });
 }
 
 function getStatus_() {

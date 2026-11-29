@@ -1,3 +1,12 @@
+/**
+ * 地図表示（Leaflet + OpenStreetMap）
+ *
+ * - 店舗地図、登録地点の確認、地点登録用の地図を管理する。
+ * - 店舗名などの外部データは DOM 要素として渡し、HTML 文字列として扱わない
+ *   （bindPopup・bindTooltip に文字列を渡さないこと。XSS 対策）。
+ * - 地図タイルは表示中のみ取得し、先読み・一括取得はしない（OSM タイルポリシー）。
+ * 依存：config.js・storage.js・search.js・Leaflet（CDN）
+ */
 (function (GM) {
   "use strict";
 
@@ -7,7 +16,8 @@
   let restaurantMarkers = null;
   let originMarker = null;
   let radiusCircle = null;
-  let radiusLabel = null;
+  let overviewMap = null;
+  let overviewLayers = null;
 
   let locationMap = null;
   let pickerMarker = null;
@@ -131,12 +141,12 @@
     });
   }
 
-  function createOriginIcon() {
+  function createOriginIcon(source) {
     const L = getLeaflet();
 
     return L.divIcon({
       className: "gm-marker-wrapper",
-      html: iconNode("location-dot", "gm-marker-origin"),
+      html: iconNode(source === "station" ? "train-subway" : "location-dot", "gm-marker-origin"),
       iconSize: [40, 40],
       iconAnchor: [20, 40],
     });
@@ -195,6 +205,7 @@
     }).setView([location.lat, location.lng], C.MAP_ZOOM);
 
     setupMapA11y(restaurantMap, "店舗地図");
+    restaurantMap.zoomControl.setPosition("bottomright");
 
     addTiles(restaurantMap);
 
@@ -220,19 +231,15 @@
     const L = getLeaflet();
 
     const Recenter = L.Control.extend({
-      options: { position: "topleft" },
+      options: { position: "bottomright" },
 
       onAdd() {
-        const bar = L.DomUtil.create("div", "leaflet-bar leaflet-control");
-        const button = L.DomUtil.create("a", "gm-recenter", bar);
-
-        button.href = "#";
-        button.setAttribute("role", "button");
-        button.setAttribute("aria-label", "登録地点を中心に表示");
-        button.title = "登録地点を中心に表示";
-
-        const icon = L.DomUtil.create("i", "fa-solid fa-location-arrow", button);
+        const bar = L.DomUtil.create("div", "gm-recenter-control");
+        const button = L.DomUtil.create("button", "gm-recenter gm-btn gm-btn-outline-primary gm-btn-sm", bar);
+        button.type = "button";
+        const icon = L.DomUtil.create("i", "fa-solid fa-location-crosshairs", button);
         icon.setAttribute("aria-hidden", "true");
+        button.append("中心に戻す");
 
         L.DomEvent.disableClickPropagation(bar);
 
@@ -251,7 +258,7 @@
     new Recenter().addTo(map);
   }
 
-  function showRestaurants(location, shops, radiusM, onSelect, fit = true, onPreview = null) {
+  function showRestaurants(location, shops, radiusM, favoriteIds, onSelect, fit = true, onPreview = null) {
     if (!location) {
       throw new Error("ERR_LOCATION");
     }
@@ -264,13 +271,12 @@
 
     originMarker?.remove();
     radiusCircle?.remove();
-    radiusLabel?.remove();
 
     const center = [location.lat, location.lng];
 
     // 登録地点は店舗と別のマーカー（MAP-02）
     originMarker = L.marker(center, {
-      icon: createOriginIcon(),
+      icon: createOriginIcon(location.source),
       title: "登録地点：" + location.label,
       alt: "登録地点：" + location.label,
       keyboard: true,
@@ -288,29 +294,9 @@
     });
 
     // 距離フィルターの円
-    radiusCircle = L.circle(center, {
-      radius: radiusM,
-      color: "#c2410c",
-      fillColor: "#f97316",
-      fillOpacity: 0.08,
-      weight: 2,
-      dashArray: "6 6",
-      interactive: false,
-    }).addTo(map);
+    radiusCircle = searchCircle(center, radiusM).addTo(map);
 
-    // 円の上端に「半径○km」のラベル（デザイン③⑤）
-    const label = document.createElement("span");
-
-    label.className = "gm-radius-label";
-    label.textContent = `半径${GM.Search.formatDistance(radiusM)}`;
-
-    radiusLabel = L.marker([location.lat + radiusM / 111320, location.lng], {
-      icon: L.divIcon({ className: "gm-radius-label-wrap", html: label, iconSize: [0, 0] }),
-      interactive: false,
-      keyboard: false,
-    }).addTo(map);
-
-    const favorites = new Set(GM.Storage.getFavoriteIds());
+    const favorites = new Set(favoriteIds);
 
     const markers = [];
 
@@ -370,7 +356,6 @@
     restaurantMarkers = null;
     originMarker = null;
     radiusCircle = null;
-    radiusLabel = null;
   }
 
   /* ========================================
@@ -495,9 +480,54 @@
     pickerSelect = null;
   }
 
+  function searchCircle(center, radius) {
+    return getLeaflet().circle(center, {
+      radius,
+      color: "#c34318",
+      fillColor: "#f59a47",
+      fillOpacity: 0.09,
+      weight: 2,
+      interactive: false,
+    });
+  }
+
+  function showLocationOverview(location, resetView) {
+    const L = getLeaflet();
+    const center = [location.lat, location.lng];
+
+    if (!overviewMap) {
+      overviewMap = L.map("location-overview-map", { scrollWheelZoom: false })
+        .setView(center, C.MAP_ZOOM);
+      overviewMap.zoomControl.setPosition("bottomright");
+      setupMapA11y(overviewMap, "選択中の登録地点");
+      addTiles(overviewMap);
+      overviewLayers = L.layerGroup().addTo(overviewMap);
+    }
+
+    overviewLayers.clearLayers();
+    const circle = searchCircle(center, C.MAX_RADIUS_M).addTo(overviewLayers);
+    const marker = L.marker(center, { icon: createOriginIcon(location.source), title: location.label });
+    const label = document.createElement("span");
+    label.textContent = location.label;
+    marker.bindTooltip(label, {
+      permanent: true, direction: "bottom", offset: [0, 4], className: "gm-origin-tooltip",
+    }).addTo(overviewLayers);
+    overviewMap.invalidateSize();
+    if (resetView) overviewMap.fitBounds(circle.getBounds(), { padding: [14, 14], animate: false });
+  }
+
+  function hideLocationOverview() {
+    if (!overviewMap) return;
+    setMapMessage(overviewMap.getContainer(), "");
+    overviewMap.remove();
+    overviewMap = null;
+    overviewLayers = null;
+  }
+
   function invalidate() {
     restaurantMap?.invalidateSize();
     locationMap?.invalidateSize();
+    overviewMap?.invalidateSize();
   }
 
   /* ========================================
@@ -511,6 +541,8 @@
     showLocationPicker,
     setPickerPosition,
     hideLocationPicker,
+    showLocationOverview,
+    hideLocationOverview,
     invalidate,
   });
 })(window.GourmetMap);

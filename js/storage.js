@@ -1,3 +1,12 @@
+/**
+ * 端末内データの保存・検証（LocalStorage。キーは Config.STORAGE_KEY）
+ *
+ * - 地点・検索条件・プリセット・設定・同意情報・（有効時のみ）お気に入りIDを保存する。
+ * - 読み書きのたびに validateData で許可リスト方式の検証を行い、不正な値は保存しない。
+ * - 保存形式を変える場合は Config.SCHEMA_VERSION を上げ、MIGRATIONS に移行処理を追加する。
+ * - エラーは Error("ERR_*") で通知し、画面側（app.js）がメッセージに変換する。
+ * 依存：config.js
+ */
 (function (GM) {
   "use strict";
 
@@ -8,6 +17,7 @@
     "card",
     "parking",
     "nonSmoking",
+    "smoking",
     "barrierFree",
     "privateRoom",
     "wifi",
@@ -67,7 +77,7 @@
   function defaultSettings() {
     return {
       activeLocationId: null,
-      theme: "system",
+      theme: "light",
       fontSize: "normal",
       contrast: false,
       reduceMotion: false,
