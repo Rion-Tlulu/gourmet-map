@@ -560,6 +560,7 @@
     document.querySelectorAll(".gm-page").forEach((section) => {
       section.hidden = section.id !== `page-${page}`;
     });
+    if (changed) $("main-content").scrollTop = 0;
 
     document.title = `${PAGES[page]} | グルメマップ`;
 
@@ -605,8 +606,6 @@
 
     if (options.focus !== false && changed) {
       const heading = document.querySelector(`#page-${page} h1`);
-
-      window.scrollTo({ top: 0, behavior: "instant" });
 
       if (heading) {
         heading.tabIndex = -1;
@@ -860,6 +859,7 @@
       state.refreshPaused = false;
       state.filters = current ? S.getFilters(current.id) : S.defaultFilters();
       state.visibleCount = C.DISPLAY_COUNT;
+      $("list-scroll").scrollTop = 0;
 
       updateRefreshButtons();
     }
@@ -1406,7 +1406,7 @@
             : null;
 
         UI.announce(
-          `${result.limited ? `周辺${result.total}件のうち近い順に${C.MAX_SHOPS}件の` : ""}店舗情報を取得しました。半径3km以内に${state.shops.length}件、条件に一致するお店は${Q.filter(state.shops, state.filters, favoriteIds()).length}件です。`,
+          `店舗情報を取得しました。半径3km以内に${state.shops.length}件、条件に一致するお店は${Q.filter(state.shops, state.filters, favoriteIds()).length}件です。`,
         );
       }
     } catch (error) {
@@ -1719,18 +1719,8 @@
   }
 
   function createCard(shop, context = "results") {
-    const detailsButton = el(
-      "button",
-      {
-        className: "gm-shop-name-btn",
-        attrs: { type: "button" },
-        dataset: { action: "details" },
-        on: { click: (event) => openShop(shop, event.currentTarget) },
-      },
-      shop.name || "店舗名なし",
-    );
-
     const isFavoritePage = context === "favorites";
+    const name = shop.name || "店舗名なし";
     const heart = heartButton(shop, () => {
       if (isFavoritePage) {
         if (state.sharedShop?.id === shop.id) closeShare(false);
@@ -1739,24 +1729,34 @@
       } else if (state.filters.favoriteOnly) {
         renderResults(false);
       }
-    }, isFavoritePage);
+    });
+
+    const details = actionButton("店舗詳細", (event) => openShop(shop, event.currentTarget), "gm-btn gm-btn-primary gm-btn-sm", "chevron-right");
+    details.dataset.action = "details";
+    details.append(UI.srOnly(`：${name}`));
 
     const body = el(
       "div",
       { className: "gm-shop-body" },
-      el("h3", { className: "gm-shop-name" }, detailsButton),
-      el("div", { className: "gm-shop-genre" }, icon(genreIcon(shop.genre)), shop.genre || "ジャンル情報なし"),
-      el("p", { className: "gm-shop-catch", text: shop.catchCopy || "情報なし" }),
+      el("h3", { className: "gm-shop-name", text: name }),
+      el("div", { className: "gm-shop-tags" },
+        el("span", { className: "gm-shop-genre" }, icon(genreIcon(shop.genre)), shop.genre || "ジャンル情報なし"),
+        Q.classify(shop.lunch, "lunch") === "yes"
+          ? el("span", { className: "gm-shop-lunch" }, icon("sun", "regular"), "ランチあり")
+          : null,
+        shopLine("person-walking", "距離", distanceText(shop), "gm-shop-distance"),
+      ),
       shopLine("location-dot", "住所", shop.address, "gm-shop-address"),
-      shopLine("location-dot", "距離", distanceText(shop), "gm-shop-distance"),
+      shop.catchCopy ? el("p", { className: "gm-shop-catch", text: shop.catchCopy }) : null,
     );
-    const moreInfo = isFavoritePage ? null : el("div", { className: "gm-shop-extra" },
-      shopLine("moon", "夜の予算", shop.budget ? `夜の予算：${shop.budget}` : "夜の予算：情報なし"),
-      shopLine("clock", "営業時間", shop.open ? `営業時間：${shop.open}` : "営業時間：情報なし", "gm-clamp-2"),
-      shopLine("calendar-xmark", "定休日", shop.close ? `定休日：${shop.close}` : "定休日：情報なし", "gm-clamp-1"),
+    const facts = el("ul", { className: "gm-shop-facts gm-info-list" },
+      infoItem("clock", "営業時間", shop.open),
+      infoItem("calendar-xmark", "定休日", shop.close),
+      infoItem("moon", "夜の予算", shop.budget),
     );
     const actions = el("div", { className: "gm-card-actions" },
-      actionButton("詳細", (event) => openShop(shop, event.currentTarget), "gm-btn gm-btn-primary gm-btn-sm"),
+      details,
+      heart,
       isFavoritePage && shopUrl(shop)
         ? actionButton("共有", (event) => openShare(shop, event.currentTarget, true), "gm-btn gm-btn-soft gm-btn-sm", "share-nodes")
         : null,
@@ -1764,15 +1764,16 @@
     const article = el("article", {
       className: "gm-shop-card" + (state.previewShopId === shop.id && !isFavoritePage ? " is-selected" : ""),
       dataset: { shopId: shop.id },
-      attrs: { "aria-label": shop.name || "店舗" },
-    }, shopImage(shop, "card"), body, heart, moreInfo, actions);
+      attrs: { "aria-label": name },
+    }, shopImage(shop, "card"), body, facts, actions);
 
     return el("li", {}, article);
   }
 
-  // カードの余白部分クリックでも詳細を開く（キーボードは店名ボタンで操作）
+  // カードの余白からも詳細を開ける。テキスト選択中はそのままにする。
   function onCardClick(event) {
     if (event.target.closest("button, a, input, select, label")) return;
+    if (window.getSelection()?.isCollapsed === false) return;
 
     const card = event.target.closest("[data-shop-id]");
 
@@ -1827,6 +1828,7 @@
     }
 
     for (const condition of filters.conditions) {
+      if (condition === "lunch") continue;
       chips.push({
         label: Q.CONDITIONS[condition],
         remove: () => (filters.conditions = filters.conditions.filter((key) => key !== condition)),
@@ -1894,28 +1896,22 @@
 
     $("result-count").textContent = `該当${filtered.length}件中${visible.length}件表示`;
     $("page-results").classList.toggle("is-map-view", state.view === "map");
-    $("map-move-note").hidden = state.view !== "map" || !current || !M.isAvailable();
     $("map-unavailable-note").hidden = state.view !== "map" || M.isAvailable();
     $("search-map-radius").textContent = `半径${Q.formatDistance(state.filters.radiusM)}`;
     renderQuickGenres();
 
-    // 最終更新日時（部分取得の時刻は区別）
-    $("last-updated").textContent = !state.result
-      ? "未取得"
-      : state.result.complete
-        ? `取得日時 ${formatDate(state.result.fetchedAt)}`
-        : `取得日時（部分取得）：${formatDate(state.result.fetchedAt)}`;
+    const updatedAt = state.result ? formatDate(state.result.fetchedAt) : "";
+    $("last-updated").textContent = updatedAt ? `取得 ${updatedAt.slice(5, 16)}` : "未取得";
+    $("last-updated").title = updatedAt ? `取得日時 ${updatedAt}（日本時間）` : "";
 
-    // API総件数・取得件数・上限到達（SR-10）
-    $("acquisition-status").textContent = !state.result
+    // 正常に上限まで取得できた場合は、一覧には表示件数だけを出す。
+    $("acquisition-status").textContent = !state.result || (state.result.complete && state.result.limited)
       ? ""
       : !state.result.complete
         ? `部分取得：${state.result.received} / ${Math.min(state.result.total ?? C.MAX_SHOPS, C.MAX_SHOPS)}件（API総件数 ${state.result.total ?? "不明"}件）`
-        : state.result.limited
-          ? `取得上限${C.MAX_SHOPS}件に到達（総${state.result.total}件）`
-          : `取得：${state.result.received}件（API総件数 ${state.result.total}件・3km以内 ${state.shops.length}件）`;
+        : `取得：${state.result.received}件（API総件数 ${state.result.total}件・3km以内 ${state.shops.length}件）`;
 
-    $("acquisition-status").classList.toggle("gm-notice", Boolean(state.result?.limited || (state.result && !state.result.complete)));
+    $("acquisition-status").classList.toggle("gm-notice", state.result?.complete === false);
     renderActiveChips();
     $("active-chips").hidden = !$("active-chips").childElementCount;
 
@@ -2020,11 +2016,11 @@
           { className: "gm-chip-row" },
           el("span", { className: "gm-chip gm-chip-genre", text: shop.genre || "ジャンル情報なし" }),
         ),
-        el("p", { className: "gm-shop-line gm-shop-distance tw-m-0" }, icon("location-dot", "solid", "gm-shop-line-icon"), el("span", { text: distanceText(shop) })),
+        shopLine("person-walking", "距離", distanceText(shop), "gm-shop-distance"),
       ),
       el(
         "div",
-        { className: "tw-flex tw-flex-col tw-items-center tw-gap-1" },
+        { className: "gm-map-preview-actions" },
         heartButton(shop),
         details,
       ),
@@ -2033,7 +2029,7 @@
         {
           className: "gm-icon-btn gm-icon-btn-sm tw-self-start",
           attrs: { type: "button", "aria-label": "店舗プレビューを閉じる" },
-          on: { click: () => { hideMapPreview(); $("restaurant-map").focus(); } },
+          on: { click: () => { hideMapPreview(); M.invalidate(); $("restaurant-map").focus(); } },
         },
         icon("xmark"),
       ),
@@ -2042,6 +2038,7 @@
     // 店舗カードとして識別できるようにし、モーダルを閉じた後のフォーカス復帰に利用
     node.dataset.shopId = shop.id;
     node.hidden = false;
+    M.invalidate();
 
     UI.announce(`${shop.name}、${distanceText(shop)}`);
 
@@ -2098,9 +2095,9 @@
     $("shop-catch").hidden = !shop.catchCopy;
 
     $("shop-info").replaceChildren(
-      shopLine("location-dot", "住所", shop.address),
-      shopLine("person-walking", "直線距離・概算徒歩時間", distanceText(shop)),
-      shopLine("moon", "平均ディナー予算", shop.budget ? `夜の予算：${shop.budget}` : "夜の予算：情報なし"),
+      infoItem("location-dot", "住所", shop.address),
+      infoItem("person-walking", "距離", distanceText(shop)),
+      infoItem("moon", "夜の予算", shop.budget),
     );
     $("shop-basic").replaceChildren(
       infoItem("clock", "営業時間", shop.open),
@@ -2353,6 +2350,7 @@
     $("sort").value = state.filters.sort;
 
     $("search-radius").value = state.filters.radiusM;
+    $("quick-lunch").setAttribute("aria-pressed", String(state.filters.conditions.includes("lunch")));
   }
 
   function saveCurrentFilters() {
@@ -2368,6 +2366,7 @@
     }
 
     state.visibleCount = C.DISPLAY_COUNT;
+    $("list-scroll").scrollTop = 0;
 
     syncFilterControls();
   }
@@ -3302,8 +3301,10 @@
 
         UI.announce(`${Math.min(state.visibleCount, state.filtered.length)}件まで表示しました。`);
 
-        // 追加された最初の店舗へフォーカス
-        $("restaurant-list").querySelectorAll('[data-action="details"]')[before]?.focus();
+        // 追加された最初の店舗は、店名から読み始められる位置に出す。
+        const card = $("restaurant-list").children[before];
+        card?.scrollIntoView({ block: "start" });
+        card?.querySelector('[data-action="details"]')?.focus({ preventScroll: true });
       }),
     );
 
@@ -3319,9 +3320,12 @@
       applyFilters();
     }));
     $("open-filter").addEventListener("click", (event) => run(() => openFilters(event.currentTarget)));
-    $("open-genres").addEventListener("click", (event) => run(() => {
-      openFilters(event.currentTarget);
-      $("select-all-genres").focus();
+    $("quick-lunch").addEventListener("click", () => run(() => {
+      const conditions = state.filters.conditions;
+      state.filters.conditions = conditions.includes("lunch")
+        ? conditions.filter((condition) => condition !== "lunch")
+        : [...conditions, "lunch"];
+      applyFilters();
     }));
     $("favorite-keyword").addEventListener("input", () => renderFavorites());
     $("favorite-sort").addEventListener("change", () => renderFavorites());

@@ -218,9 +218,11 @@
               <option value="2000">2km以内</option><option value="2500">2.5km以内</option><option value="3000">3km以内</option>
             </select>
           </label>
-          <button type="button" id="open-genres" class="gm-btn gm-btn-outline" aria-controls="filter-sheet"><i class="fa-solid fa-utensils" aria-hidden="true"></i>ジャンル<i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>
           <button type="button" id="open-filter" class="gm-btn gm-btn-outline" aria-controls="filter-sheet">
-            <i class="fa-solid fa-sliders" aria-hidden="true"></i>詳細条件<span id="filter-count-badge" class="gm-badge" hidden></span><i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+            <i class="fa-solid fa-sliders" aria-hidden="true"></i>絞り込み<span id="filter-count-badge" class="gm-badge" hidden></span>
+          </button>
+          <button type="button" id="quick-lunch" class="gm-btn gm-btn-soft" aria-pressed="false">
+            <i class="fa-regular fa-sun" aria-hidden="true"></i>ランチあり
           </button>
           <label class="gm-select-wrap gm-search-sort">
             <i class="fa-solid fa-sort" aria-hidden="true"></i><span class="visually-hidden">並び替え</span>
@@ -230,7 +232,7 @@
             </select>
           </label>
           <div class="gm-genre-strip">
-            <span class="gm-genre-heading" aria-hidden="true">ジャンル<br />から探す</span>
+            <span class="gm-genre-heading" aria-hidden="true">ジャンル</span>
             <div id="quick-genres" class="gm-genre-choices" role="group" aria-label="ジャンルから探す"></div>
           </div>
         </div>
@@ -239,40 +241,36 @@
         <div class="gm-results-meta">
           <strong id="result-count" role="status"></strong>
           <span id="acquisition-status"></span>
-          <span id="map-move-note" class="gm-notice" hidden><i class="fa-solid fa-circle-info" aria-hidden="true"></i>地図を移動しても検索地点は変わりません</span>
           <span id="last-updated">未取得</span>
           <div class="gm-result-actions">
             <button type="button" id="refresh-results" class="gm-btn gm-btn-outline-primary gm-btn-sm"><i class="fa-solid fa-rotate" aria-hidden="true"></i>更新</button>
-            <button type="button" id="quick-save-preset" class="gm-btn gm-btn-ghost gm-btn-sm"><i class="fa-regular fa-bookmark" aria-hidden="true"></i>条件を保存</button>
+            <button type="button" id="quick-save-preset" class="gm-btn gm-btn-ghost gm-btn-sm" aria-label="条件を保存" title="条件を保存"><i class="fa-regular fa-bookmark" aria-hidden="true"></i><span>条件を保存</span></button>
           </div>
         </div>
         <p id="map-unavailable-note" class="gm-notice" role="status" hidden>地図を表示できません。一覧で店舗を確認できます。</p>
 
         <div class="gm-results-layout">
-          <div id="list-panel" class="tw-min-w-0">
-            <div id="results-state"></div>
-            <ul id="restaurant-list" class="gm-shop-list" aria-label="店舗一覧"></ul>
+          <div id="list-panel">
+            <div id="list-scroll" class="gm-results-scroll" role="region" aria-label="検索結果の一覧" tabindex="0">
+              <div id="results-state"></div>
+              <ul id="restaurant-list" class="gm-shop-list" aria-label="店舗一覧"></ul>
+            </div>
             <button type="button" id="load-more" class="gm-btn gm-btn-outline tw-w-full" hidden>
-              もっと見る<span id="load-more-detail" class="tw-text-sm"></span>
+              <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>もっと見る<span id="load-more-detail" class="tw-text-sm"></span>
             </button>
           </div>
 
-          <div id="map-panel" class="tw-min-w-0" hidden>
+          <div id="map-panel" hidden>
             <div class="gm-map-wrap">
               <span id="search-map-radius" class="gm-map-radius" aria-hidden="true"></span>
               <div id="restaurant-map" class="gm-map"></div>
               <!-- マーカー選択時の店舗プレビュー（デザイン③） -->
               <div id="map-preview" class="gm-map-preview" role="region" aria-label="選択中の店舗" hidden></div>
             </div>
-            <p class="gm-help">
-              地図上の円は直線距離の検索範囲です。地図を動かしても再検索はしません。店舗はすべて一覧でも確認できます。
-            </p>
-            <a
-              class="gm-text-link tw-text-sm"
-              href="https://www.openstreetmap.org/fixthemap"
-              target="_blank"
-              rel="noopener noreferrer"
-            >地図の問題を報告<span class="visually-hidden">（新しいタブで開く）</span></a>
+            <div class="gm-map-caption">
+              <span>円は登録地点からの検索範囲です</span>
+              <a class="gm-text-link" href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener noreferrer">地図の問題を報告<span class="visually-hidden">（新しいタブで開く）</span></a>
+            </div>
           </div>
         </div>
       </section>
@@ -800,15 +798,8 @@
          フッター（提供元クレジット：LEGAL-03／04）
     ====================================== -->
     <footer class="gm-footer">
-      <p class="tw-m-0">
-        <a href="https://webservice.recruit.co.jp/" target="_blank" rel="noopener noreferrer">Powered by ホットペッパーグルメ Webサービス</a>
-      </p>
-      <p class="tw-m-0">画像提供：ホットペッパー グルメ ／ 地図：© OpenStreetMap contributors ／ 住所検索：Geoapify</p>
-      <p class="tw-m-0">店舗情報・営業時間は提供元の掲載内容です。最新情報は店舗公式ページ等でご確認ください。</p>
-      <p class="tw-m-0 tw-flex tw-flex-wrap tw-justify-center tw-gap-x-3">
-        <a href="#terms">利用規約</a><a href="#privacy">プライバシーポリシー</a><a href="#licenses">ライセンス</a><a href="#help">ヘルプ</a>
-      </p>
-      <small>© Gourmet Map</small>
+      <a href="https://webservice.recruit.co.jp/" target="_blank" rel="noopener noreferrer">Powered by ホットペッパーグルメ Webサービス</a>
+      <span>画像提供：ホットペッパー グルメ</span>
     </footer>
 
     <!-- =====================================
@@ -837,26 +828,24 @@
           <div class="modal-body gm-shop-modal-body">
             <div class="gm-shop-lead">
               <div id="shop-hero"></div>
-              <div>
+              <div class="gm-shop-overview">
+                <ul id="shop-genres" class="gm-chip-row" aria-label="ジャンル"></ul>
+                <ul id="shop-info" class="gm-info-list" aria-label="店舗の概要"></ul>
+                <section class="gm-detail-box">
+                  <h3><i class="fa-regular fa-clock" aria-hidden="true"></i> 営業時間・アクセス</h3>
+                  <ul id="shop-basic" class="gm-info-list"></ul>
+                </section>
+                <p id="shop-catch"></p>
                 <div class="gm-shop-lead-actions">
                   <button type="button" id="shop-favorite" class="gm-heart-btn" hidden></button>
                   <button type="button" id="toggle-share" class="gm-btn gm-btn-outline" aria-expanded="false" aria-controls="shop-share-panel"><i class="fa-solid fa-share-nodes" aria-hidden="true"></i>共有</button>
                 </div>
-                <ul id="shop-genres" class="gm-chip-row" aria-label="ジャンル"></ul>
-                <p id="shop-catch"></p>
-                <div id="shop-info" class="gm-shop-summary"></div>
               </div>
             </div>
-            <div class="gm-shop-content">
-              <section class="gm-detail-box">
-                <h3><i class="fa-solid fa-circle-info" aria-hidden="true"></i> 基本情報</h3>
-                <ul id="shop-basic" class="gm-info-list"></ul>
-              </section>
-              <section class="gm-detail-box">
-                <h3><i class="fa-solid fa-utensils" aria-hidden="true"></i> 設備・サービス</h3>
-                <ul id="shop-features" class="gm-feature-grid"></ul>
-              </section>
-            </div>
+            <section class="gm-detail-box">
+              <h3><i class="fa-solid fa-utensils" aria-hidden="true"></i> 設備・サービス</h3>
+              <ul id="shop-features" class="gm-feature-grid"></ul>
+            </section>
             <details class="gm-detail-box">
               <summary id="shop-details-title">その他の掲載情報</summary>
               <table id="shop-details" class="gm-detail-table" aria-labelledby="shop-details-title"></table>

@@ -13,6 +13,7 @@
   const C = GM.Config;
 
   let restaurantMap = null;
+  let restaurantResizeObserver = null;
   let restaurantMarkers = null;
   let originMarker = null;
   let radiusCircle = null;
@@ -206,6 +207,12 @@
 
     setupMapA11y(restaurantMap, "店舗地図");
     restaurantMap.zoomControl.setPosition("bottomright");
+    if (typeof ResizeObserver === "function") {
+      restaurantResizeObserver = new ResizeObserver(() => {
+        restaurantMap?.invalidateSize({ debounceMoveend: true });
+      });
+      restaurantResizeObserver.observe(restaurantMap.getContainer());
+    }
 
     addTiles(restaurantMap);
 
@@ -348,6 +355,8 @@
   function hideRestaurants() {
     if (!restaurantMap) return;
 
+    restaurantResizeObserver?.disconnect();
+    restaurantResizeObserver = null;
     setMapMessage(restaurantMap.getContainer(), "");
 
     restaurantMap.remove();
