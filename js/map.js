@@ -17,6 +17,7 @@
   let restaurantMarkers = null;
   let originMarker = null;
   let radiusCircle = null;
+  let homeBounds = null;
   let overviewMap = null;
   let overviewLayers = null;
 
@@ -225,7 +226,8 @@
       typeof L.markerClusterGroup === "function"
         ? L.markerClusterGroup({
             animate: false,
-            maxClusterRadius: 60,
+            maxClusterRadius: 32,
+            spiderfyOnMaxZoom: true,
             showCoverageOnHover: false,
           })
         : L.layerGroup();
@@ -255,8 +257,8 @@
         L.DomEvent.on(button, "click", (event) => {
           L.DomEvent.preventDefault(event);
 
-          if (radiusCircle) {
-            map.fitBounds(radiusCircle.getBounds(), { padding: [24, 24], animate: false });
+          if (homeBounds || radiusCircle) {
+            map.fitBounds(homeBounds || radiusCircle.getBounds(), { padding: [24, 24], animate: false });
           }
         });
 
@@ -346,8 +348,20 @@
 
     map.invalidateSize();
 
+    // 初期表示は「登録地点＋表示中の店舗」が収まる範囲（検索円の内側）に合わせる。
+    // 近い100件が狭い範囲に集まる地域でも、円全体を表示してピンが重なりすぎないようにする。
+    homeBounds = radiusCircle.getBounds();
+
+    if (markers.length) {
+      const shopBounds = L.latLngBounds([center, ...markers.map((marker) => marker.getLatLng())]).pad(0.12);
+
+      if (homeBounds.contains(shopBounds)) {
+        homeBounds = shopBounds;
+      }
+    }
+
     if (fit) {
-      map.fitBounds(radiusCircle.getBounds(), {
+      map.fitBounds(homeBounds, {
         padding: [24, 24],
         animate: false,
       });
@@ -367,6 +381,7 @@
     restaurantMarkers = null;
     originMarker = null;
     radiusCircle = null;
+    homeBounds = null;
   }
 
   /* ========================================
