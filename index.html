@@ -13,16 +13,19 @@
     <!--
       GitHub Pages では任意のHTTPヘッダーを設定できないため meta でCSPを指定（SEC-04）。
       frame-ancestors 等の meta で無効な指定は記載しない。
+      - script-src のハッシュは、ローカル確認用の VS Code 拡張「Live Server」(5.7.x) が差し込む
+        自動再読み込みスクリプトのみを許可する（内容が完全一致する場合だけ実行される。本番には存在しない）。
+      - connect-src の jsdelivr は、開発者ツールがライブラリのソースマップ（.map）を読むためのもの。
     -->
     <meta
       http-equiv="Content-Security-Policy"
       content="
         default-src 'self';
-        script-src 'self' https://cdn.jsdelivr.net;
+        script-src 'self' https://cdn.jsdelivr.net 'sha256-vvt4KWwuNr51XfE5m+hzeNEGhiOfZzG97ccfqGsPwvE=';
         style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com;
         font-src 'self' https://cdn.jsdelivr.net https://fonts.gstatic.com;
         img-src 'self' data: blob: https://tile.openstreetmap.org https://*.hotp.jp https://*.hotpepper.jp https://cdn.jsdelivr.net;
-        connect-src 'self' https://script.google.com https://script.googleusercontent.com;
+        connect-src 'self' https://script.google.com https://script.googleusercontent.com https://cdn.jsdelivr.net;
         object-src 'none';
         base-uri 'self';
         form-action 'self';
@@ -201,42 +204,52 @@
       <!-- 店舗検索・一覧・地図 -->
       <section id="page-results" class="gm-page" aria-labelledby="results-title">
         <h1 id="results-title" class="visually-hidden">店舗検索</h1>
-        <div class="gm-search-tools">
-          <div class="gm-select-wrap gm-search-keyword">
-            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-            <input type="search" id="keyword" class="gm-input" maxlength="150" autocomplete="off" placeholder="店名で検索" aria-label="店名で検索" />
+        <div class="gm-search-panel">
+          <div class="gm-search-tools">
+            <div class="gm-select-wrap gm-search-keyword">
+              <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+              <input type="search" id="keyword" class="gm-input" maxlength="150" autocomplete="off" placeholder="店名・読みがなで検索" aria-label="店名で検索" />
+            </div>
+            <div class="gm-view-switch" role="group" aria-label="表示形式">
+              <button type="button" id="show-list" aria-pressed="true"><i class="fa-solid fa-list" aria-hidden="true"></i>一覧</button>
+              <button type="button" id="show-map" aria-pressed="false"><i class="fa-regular fa-map" aria-hidden="true"></i>地図</button>
+            </div>
+            <label class="gm-select-wrap gm-search-distance">
+              <i class="fa-solid fa-location-dot" aria-hidden="true"></i><span class="visually-hidden">距離</span>
+              <select id="search-radius" class="gm-input">
+                <option value="300">300m以内</option><option value="500">500m以内</option>
+                <option value="1000">1km以内</option><option value="1500">1.5km以内</option>
+                <option value="2000">2km以内</option><option value="2500">2.5km以内</option><option value="3000">3km以内</option>
+              </select>
+            </label>
+            <label class="gm-select-wrap gm-search-sort">
+              <i class="fa-solid fa-arrow-down-wide-short" aria-hidden="true"></i><span class="visually-hidden">並び替え</span>
+              <select id="sort" class="gm-input">
+                <option value="distanceAsc">近い順</option><option value="distanceDesc">遠い順</option>
+                <option value="nameAsc">店名 あ→ん</option><option value="nameDesc">店名 ん→あ</option>
+              </select>
+            </label>
+            <button type="button" id="open-filter" class="gm-btn gm-btn-outline" aria-controls="filter-sheet">
+              <i class="fa-solid fa-sliders" aria-hidden="true"></i><span>絞り込み</span><span id="filter-count-badge" class="gm-badge" hidden></span>
+            </button>
           </div>
-          <div class="gm-view-switch" role="group" aria-label="表示形式">
-            <button type="button" id="show-list" aria-pressed="true"><i class="fa-solid fa-list" aria-hidden="true"></i>一覧</button>
-            <button type="button" id="show-map" aria-pressed="false"><i class="fa-regular fa-map" aria-hidden="true"></i>地図</button>
-          </div>
-          <label class="gm-select-wrap gm-search-distance">
-            <i class="fa-solid fa-location-dot" aria-hidden="true"></i><span class="visually-hidden">距離</span>
-            <select id="search-radius" class="gm-input">
-              <option value="300">300m以内</option><option value="500">500m以内</option>
-              <option value="1000">1km以内</option><option value="1500">1.5km以内</option>
-              <option value="2000">2km以内</option><option value="2500">2.5km以内</option><option value="3000">3km以内</option>
-            </select>
-          </label>
-          <button type="button" id="open-filter" class="gm-btn gm-btn-outline" aria-controls="filter-sheet">
-            <i class="fa-solid fa-sliders" aria-hidden="true"></i>絞り込み<span id="filter-count-badge" class="gm-badge" hidden></span>
-          </button>
-          <button type="button" id="quick-lunch" class="gm-btn gm-btn-soft" aria-pressed="false">
-            <i class="fa-regular fa-sun" aria-hidden="true"></i>ランチあり
-          </button>
-          <label class="gm-select-wrap gm-search-sort">
-            <i class="fa-solid fa-sort" aria-hidden="true"></i><span class="visually-hidden">並び替え</span>
-            <select id="sort" class="gm-input">
-              <option value="distanceAsc">距離が近い順</option><option value="distanceDesc">距離が遠い順</option>
-              <option value="nameAsc">店名順（あ→ん）</option><option value="nameDesc">店名順（ん→あ）</option>
-            </select>
-          </label>
-          <div class="gm-genre-strip">
+
+          <div class="gm-quick-strip">
+            <button type="button" id="quick-lunch" class="gm-quick-chip" aria-pressed="false">
+              <i class="fa-regular fa-sun" aria-hidden="true"></i>ランチあり
+            </button>
+            <span class="gm-quick-divider" aria-hidden="true"></span>
             <span class="gm-genre-heading" aria-hidden="true">ジャンル</span>
-            <div id="quick-genres" class="gm-genre-choices" role="group" aria-label="ジャンルから探す"></div>
+            <div id="quick-genres" class="gm-genre-choices" role="group" aria-label="ジャンルで絞り込み（複数選択可）"></div>
+            <button type="button" id="quick-genres-more" class="gm-genre-tile gm-genre-more" aria-haspopup="dialog" aria-controls="filter-sheet" hidden></button>
+          </div>
+
+          <div id="active-bar" class="gm-active-bar" hidden>
+            <span class="gm-active-label" id="active-label">適用中</span>
+            <ul id="active-chips" class="gm-chip-row" aria-labelledby="active-label"></ul>
+            <button type="button" id="clear-all-filters" class="gm-text-btn">すべて解除</button>
           </div>
         </div>
-        <ul id="active-chips" class="gm-chip-row" aria-label="適用中の条件" hidden></ul>
 
         <div class="gm-results-meta">
           <strong id="result-count" role="status"></strong>
@@ -472,7 +485,6 @@
             </section>
           </div>
         </div>
-      </section>
       </section>
 
       <!-- =================================
@@ -831,17 +843,17 @@
             <div class="gm-shop-lead">
               <div id="shop-hero"></div>
               <div class="gm-shop-overview">
-                <ul id="shop-genres" class="gm-chip-row" aria-label="ジャンル"></ul>
-                <ul id="shop-info" class="gm-info-list" aria-label="店舗の概要"></ul>
-                <section class="gm-detail-box">
-                  <h3><i class="fa-regular fa-clock" aria-hidden="true"></i> 営業時間・アクセス</h3>
-                  <ul id="shop-basic" class="gm-info-list"></ul>
-                </section>
-                <p id="shop-catch"></p>
                 <div class="gm-shop-lead-actions">
                   <button type="button" id="shop-favorite" class="gm-heart-btn" hidden></button>
                   <button type="button" id="toggle-share" class="gm-btn gm-btn-outline" aria-expanded="false" aria-controls="shop-share-panel"><i class="fa-solid fa-share-nodes" aria-hidden="true"></i>共有</button>
                 </div>
+                <ul id="shop-genres" class="gm-chip-row" aria-label="ジャンル"></ul>
+                <p id="shop-catch"></p>
+                <ul id="shop-info" class="gm-info-list" aria-label="店舗の概要"></ul>
+                <section class="gm-detail-box">
+                  <h3><i class="fa-regular fa-clock" aria-hidden="true"></i> 基本情報</h3>
+                  <ul id="shop-basic" class="gm-info-list"></ul>
+                </section>
               </div>
             </div>
             <section class="gm-detail-box">
@@ -899,74 +911,68 @@
       <div class="offcanvas-body">
         <p id="filter-scope" class="gm-notice"></p>
         <form id="filter-form" novalidate>
-          <div>
-            <label for="filter-keyword" class="gm-label">店名で検索</label>
-            <div class="gm-select-wrap">
-              <i class="fa-solid fa-magnifying-glass gm-input-icon" aria-hidden="true"></i>
-              <input type="search" id="filter-keyword" class="gm-input gm-input-with-icon" maxlength="150" autocomplete="off" placeholder="店名で検索" />
+          <section class="gm-filter-section" aria-labelledby="filter-keyword-title">
+            <h3 class="gm-filter-title" id="filter-keyword-title"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>店名で検索</h3>
+            <input type="search" id="filter-keyword" class="gm-input" maxlength="150" autocomplete="off" placeholder="店名・読みがなで検索" aria-labelledby="filter-keyword-title" />
+          </section>
+
+          <fieldset class="gm-filter-section">
+            <legend class="gm-filter-title"><i class="fa-solid fa-location-dot" aria-hidden="true"></i>距離</legend>
+            <div class="gm-filter-radii">
+              <input class="btn-check" type="radio" name="filter-radius" id="filter-radius-0" value="300" /><label for="filter-radius-0">300m</label>
+              <input class="btn-check" type="radio" name="filter-radius" id="filter-radius-1" value="500" /><label for="filter-radius-1">500m</label>
+              <input class="btn-check" type="radio" name="filter-radius" id="filter-radius-2" value="1000" /><label for="filter-radius-2">1km</label>
+              <input class="btn-check" type="radio" name="filter-radius" id="filter-radius-3" value="1500" /><label for="filter-radius-3">1.5km</label>
+              <input class="btn-check" type="radio" name="filter-radius" id="filter-radius-4" value="2000" /><label for="filter-radius-4">2km</label>
+              <input class="btn-check" type="radio" name="filter-radius" id="filter-radius-5" value="2500" /><label for="filter-radius-5">2.5km</label>
+              <input class="btn-check" type="radio" name="filter-radius" id="filter-radius-6" value="3000" /><label for="filter-radius-6">3km</label>
             </div>
-          </div>
+          </fieldset>
 
-          <div>
-            <fieldset>
-              <legend class="gm-label"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> 距離</legend>
-              <div class="gm-filter-radii">
-                <input class="btn-check" type="radio" name="filter-radius" id="filter-radius-0" value="300" /><label for="filter-radius-0">300m</label>
-                <input class="btn-check" type="radio" name="filter-radius" id="filter-radius-1" value="500" /><label for="filter-radius-1">500m</label>
-                <input class="btn-check" type="radio" name="filter-radius" id="filter-radius-2" value="1000" /><label for="filter-radius-2">1km</label>
-                <input class="btn-check" type="radio" name="filter-radius" id="filter-radius-3" value="1500" /><label for="filter-radius-3">1.5km</label>
-                <input class="btn-check" type="radio" name="filter-radius" id="filter-radius-4" value="2000" /><label for="filter-radius-4">2km</label>
-                <input class="btn-check" type="radio" name="filter-radius" id="filter-radius-5" value="2500" /><label for="filter-radius-5">2.5km</label>
-                <input class="btn-check" type="radio" name="filter-radius" id="filter-radius-6" value="3000" /><label for="filter-radius-6">3km</label>
+          <fieldset class="gm-filter-section" id="genre-section">
+            <legend class="gm-filter-title"><i class="fa-solid fa-utensils" aria-hidden="true"></i>ジャンル</legend>
+            <div class="gm-filter-subhead">
+              <p class="gm-filter-hint">いずれかに当てはまるお店を表示（複数選択可）</p>
+              <div class="gm-filter-genre-tools">
+                <button type="button" id="select-all-genres" class="gm-text-btn">すべて選択</button>
+                <button type="button" id="clear-genres" class="gm-text-btn">すべて解除</button>
               </div>
-            </fieldset>
-          </div>
-
-          <fieldset>
-            <legend class="gm-label tw-flex tw-items-center tw-justify-between tw-w-full">
-              <span><i class="fa-solid fa-utensils" aria-hidden="true"></i> ジャンル</span>
-            </legend>
-            <div class="gm-filter-genre-tools">
-              <button type="button" id="select-all-genres" class="gm-btn gm-btn-ghost gm-btn-sm">全選択</button>
-              <button type="button" id="clear-genres" class="gm-btn gm-btn-ghost gm-btn-sm">全解除</button>
-              <span class="gm-notice"><i class="fa-solid fa-circle-info" aria-hidden="true"></i>ジャンルは OR 条件</span>
             </div>
             <div id="genre-options" class="gm-toggle-chips"></div>
-            <button type="button" id="genre-more" class="gm-btn gm-btn-ghost gm-btn-sm tw-mt-2" aria-expanded="false" hidden>
-              もっと見る<i class="fa-solid fa-chevron-down tw-ml-1" aria-hidden="true"></i>
-            </button>
-            <p id="genre-note" class="gm-help tw-mb-0"></p>
+            <p id="genre-note" class="gm-filter-warning" role="status"></p>
           </fieldset>
 
-          <fieldset>
-            <legend class="gm-label"><i class="fa-solid fa-gear" aria-hidden="true"></i> 設備・サービス</legend>
-            <p class="gm-notice"><i class="fa-solid fa-circle-info" aria-hidden="true"></i>詳細条件はすべて一致（AND）</p>
+          <fieldset class="gm-filter-section">
+            <legend class="gm-filter-title"><i class="fa-solid fa-store" aria-hidden="true"></i>設備・サービス</legend>
+            <p class="gm-filter-hint">選んだ条件をすべて満たすお店を表示。数字は条件を加えたときの件数です。</p>
             <div id="condition-options" class="gm-check-grid"></div>
-            <p class="gm-help tw-mb-0">掲載情報で「あり」と判定できる店舗のみが一致します。飲料プランはノンアルコール提供が明記されたもののみ対象です。</p>
+            <div class="gm-switch-row form-check form-switch tw-m-0">
+              <label class="form-check-label" for="favorite-only">
+                <span class="gm-setting-label"><i class="fa-regular fa-heart" aria-hidden="true"></i> お気に入りのみ表示</span>
+              </label>
+              <input class="form-check-input" type="checkbox" role="switch" id="favorite-only" />
+            </div>
+            <p class="gm-help tw-mb-0">掲載情報で「あり」と判定できるお店のみが一致します。飲料プランはノンアルコール提供が明記されたもののみ対象です。</p>
           </fieldset>
 
-          <div class="gm-switch-row form-check form-switch tw-m-0">
-            <label class="form-check-label" for="favorite-only">
-              <span class="gm-setting-label">お気に入りのみ表示</span>
-            </label>
-            <input class="form-check-input" type="checkbox" role="switch" id="favorite-only" />
-          </div>
-          <label class="gm-label gm-filter-sort" for="filter-sort">
-            <span><i class="fa-solid fa-sort" aria-hidden="true"></i> 並び替え</span>
-            <select id="filter-sort" class="gm-input">
-              <option value="distanceAsc">距離が近い順</option><option value="distanceDesc">距離が遠い順</option>
-              <option value="nameAsc">店名順（あ→ん）</option><option value="nameDesc">店名順（ん→あ）</option>
-            </select>
-          </label>
+          <fieldset class="gm-filter-section">
+            <legend class="gm-filter-title"><i class="fa-solid fa-arrow-down-wide-short" aria-hidden="true"></i>並び替え</legend>
+            <div class="gm-filter-sorts">
+              <input class="btn-check" type="radio" name="filter-sort" id="filter-sort-0" value="distanceAsc" /><label for="filter-sort-0">距離が近い順</label>
+              <input class="btn-check" type="radio" name="filter-sort" id="filter-sort-1" value="distanceDesc" /><label for="filter-sort-1">距離が遠い順</label>
+              <input class="btn-check" type="radio" name="filter-sort" id="filter-sort-2" value="nameAsc" /><label for="filter-sort-2">店名順（あ→ん）</label>
+              <input class="btn-check" type="radio" name="filter-sort" id="filter-sort-3" value="nameDesc" /><label for="filter-sort-3">店名順（ん→あ）</label>
+            </div>
+          </fieldset>
         </form>
       </div>
       <div class="gm-sheet-footer">
-        <strong id="filter-result-count" aria-live="polite"></strong>
-        <button type="submit" form="filter-form" id="filter-apply" class="gm-btn gm-btn-primary gm-btn-lg tw-w-full">
-          <i class="fa-solid fa-check" aria-hidden="true"></i>条件を適用
+        <p class="gm-sheet-count" aria-live="polite"><span class="gm-sheet-count-label">該当</span><strong id="filter-result-count"></strong></p>
+        <button type="button" id="reset-filters" class="gm-btn gm-btn-outline">
+          <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>リセット
         </button>
-        <button type="button" id="reset-filters" class="gm-btn gm-btn-outline tw-w-full">
-          <i class="fa-solid fa-rotate" aria-hidden="true"></i>リセット
+        <button type="submit" form="filter-form" id="filter-apply" class="gm-btn gm-btn-primary gm-btn-lg">
+          <i class="fa-solid fa-check" aria-hidden="true"></i><span id="filter-apply-label">条件を適用</span>
         </button>
       </div>
     </div>

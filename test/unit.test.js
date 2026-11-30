@@ -56,6 +56,22 @@ test("距離表示はm／kmを切り替える", () => {
   assert.equal(Q.formatDistance(null), "距離情報なし");
 });
 
+test("営業時間は連結された時間帯を区切り、曜日区分ごとに改行する", () => {
+  const { Search: Q } = setup();
+
+  assert.equal(
+    Q.formatOpenHours("月～水、金～日、祝日: 11:30～14:0017:30～23:00 （料理L.O. 22:00）祝前日: 11:30～14:0017:30～21:00"),
+    "月～水、金～日、祝日: 11:30～14:00、17:30～23:00 （料理L.O. 22:00）\n祝前日: 11:30～14:00、17:30～21:00",
+  );
+  assert.equal(
+    Q.formatOpenHours("月～金、祝前日: 15:00～20:00土、日、祝日: 15:00～21:00"),
+    "月～金、祝前日: 15:00～20:00\n土、日、祝日: 15:00～21:00",
+  );
+  // 区切りが不要な原文は変えない
+  assert.equal(Q.formatOpenHours("月～日: 17:00～翌0:00 （料理L.O. 23:00）"), "月～日: 17:00～翌0:00 （料理L.O. 23:00）");
+  assert.equal(Q.formatOpenHours(undefined), "");
+});
+
 /* =================================
    絞り込み・並び替え（SR-03〜SR-08）
 ================================== */
@@ -124,6 +140,33 @@ test("ジャンルはOR、未選択は0件", () => {
 
   assert.equal(Q.filter(SHOPS, { ...S.defaultFilters(), genreNames: ["カフェ・スイーツ", "和食"] }).length, 2);
   assert.equal(Q.filter(SHOPS, { ...S.defaultFilters(), genreNames: [] }).length, 0);
+});
+
+test("ジャンル別の件数はジャンル以外の条件で数える", () => {
+  const { Search: Q, Storage: S } = setup();
+
+  // 3km超の洋食は数えない。ジャンル選択中でも他ジャンルの件数を出す（OR条件のため）
+  const counts = Q.genreCounts(SHOPS, { ...S.defaultFilters(), genreNames: ["和食"] });
+
+  assert.deepEqual(Object.fromEntries(counts), {
+    "カフェ・スイーツ": 1,
+    "和食": 1,
+    "アジア・エスニック料理": 1,
+  });
+
+  const lunch = Q.genreCounts(SHOPS, { ...S.defaultFilters(), conditions: ["lunch"] });
+
+  assert.deepEqual(Object.fromEntries(lunch), { "カフェ・スイーツ": 1, "和食": 1 });
+});
+
+test("設備条件の件数は現在の条件に加えた場合の件数", () => {
+  const { Search: Q, Storage: S } = setup();
+
+  const counts = Q.conditionCounts(SHOPS, { ...S.defaultFilters(), conditions: ["lunch"] });
+
+  assert.equal(counts.get("lunch"), 2);
+  assert.equal(counts.get("parking"), 1);
+  assert.equal(counts.get("card"), 1);
 });
 
 test("詳細条件はAND（「あり ：…」形式も肯定と判定）", () => {

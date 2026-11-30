@@ -1213,7 +1213,7 @@
   }
 
   .gm-method-grid label {
-    @apply tw-flex tw-min-h-[64px] tw-cursor-pointer tw-flex-col tw-items-center tw-justify-center tw-gap-1 tw-rounded-xl tw-border tw-border-solid tw-border-line-strong tw-bg-surface tw-text-xs tw-font-bold tw-text-ink;
+    @apply tw-flex tw-min-h-[64px] tw-cursor-pointer tw-flex-col tw-items-center tw-justify-center tw-gap-1 tw-rounded-xl tw-border tw-border-solid tw-border-line-strong tw-bg-surface tw-text-[0.9375rem] tw-font-bold tw-text-ink;
   }
 
   .gm-method-grid label > i {
@@ -1885,7 +1885,7 @@ html[data-theme="dark"] .form-switch .form-check-input:checked {
 }
 
 .leaflet-control-attribution {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
 }
 
 .leaflet-control-attribution a,
@@ -2385,7 +2385,7 @@ body {
   align-items: center;
   gap: 0.55rem;
   color: var(--gm-text);
-  font-size: clamp(1.45rem, 2.7vw, 2rem);
+  font-size: clamp(1.3rem, 1.8vw, 1.5rem);
 }
 .gm-page-head > p, .gm-page-head > div > p { margin: 0; }
 .gm-notice {
@@ -2409,30 +2409,8 @@ body {
   min-block-size: 0;
 }
 #page-results > :not(.gm-results-layout) { flex-shrink: 0; }
-.gm-search-tools {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-areas: "keyword filter" "view lunch" "distance sort" "genre genre";
-  align-items: stretch;
-  gap: 0.4rem 0.55rem;
-}
 .gm-search-tools > * { min-inline-size: 0; }
 .gm-search-tools .gm-select-wrap { display: grid; }
-.gm-search-keyword { grid-area: keyword; }
-.gm-search-distance { grid-area: distance; }
-.gm-search-sort { grid-area: sort; }
-#open-filter { grid-area: filter; }
-#quick-lunch {
-  grid-area: lunch;
-  gap: 0.4rem;
-  padding-inline: 0.55rem;
-}
-#quick-lunch[aria-pressed="true"] {
-  color: var(--gm-on-primary);
-  border-color: var(--gm-primary);
-  background: var(--gm-grad-primary);
-}
-.gm-view-switch { grid-area: view; padding: 0; border-radius: var(--gm-control-radius); }
 .gm-view-switch button {
   min-inline-size: 0;
   gap: 0.28rem;
@@ -2440,7 +2418,6 @@ body {
   border-radius: var(--gm-control-radius);
   white-space: nowrap;
 }
-.gm-genre-strip { grid-area: genre; min-inline-size: 0; }
 .gm-search-tools .gm-select-wrap > i {
   position: absolute;
   inset-inline-start: 0.65rem;
@@ -2452,38 +2429,11 @@ body {
 }
 .gm-search-tools .gm-select-wrap > .gm-input { width: 100%; min-block-size: 44px; padding-inline-start: 1.95rem; }
 .gm-search-tools .gm-search-keyword > i { color: var(--gm-muted); }
-.gm-genre-heading { display: none; }
-.gm-genre-choices, #active-chips {
-  display: flex;
-  flex-wrap: nowrap;
-  gap: 0.36rem;
-  overflow-x: auto;
-  padding: 0.18rem 0.18rem 0.24rem;
-}
-#active-chips { margin: 0.32rem 0 0; }
-#active-chips > li { flex: 0 0 auto; max-inline-size: 100%; }
-.gm-genre-tile {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  gap: 0.42rem;
-  min-height: 44px;
-  padding: 0.28rem 0.65rem;
-  border: 1px solid var(--gm-border-strong);
-  border-radius: var(--gm-control-radius);
-  background: var(--gm-surface);
-  color: var(--gm-text);
-  font-size: 0.86rem;
-  font-weight: 700;
-}
-.gm-genre-tile i { color: var(--gm-primary); }
-.gm-genre-tile:hover, .gm-genre-tile[aria-pressed="true"], .gm-settings-nav button[aria-pressed="true"] {
+.gm-settings-nav button[aria-pressed="true"] {
   color: var(--gm-accent-text);
   border-color: var(--gm-primary);
   background: var(--gm-accent);
 }
-#open-filter { gap: 0.4rem; padding-inline: 0.55rem; }
 .gm-results-meta {
   flex-wrap: wrap;
   justify-content: flex-start;
@@ -2496,6 +2446,19 @@ body {
 #last-updated { margin-inline-start: auto; color: var(--gm-muted); }
 #acquisition-status:empty { display: none; }
 #acquisition-status.gm-notice { padding: 0.25rem 0.55rem; }
+/* 取得上限到達（正常）の案内。部分取得（ERR_PARTIAL）とは別の見た目にする */
+#acquisition-status.gm-limit-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.22rem 0.7rem;
+  border: 1px solid color-mix(in srgb, var(--gm-warning) 35%, transparent);
+  border-radius: 999px;
+  color: var(--gm-warning);
+  background: var(--gm-warning-bg);
+  font-weight: 700;
+  white-space: nowrap;
+}
 .gm-result-actions { display: flex; flex-wrap: wrap; gap: 0.25rem; }
 .gm-result-actions button { padding-inline: 0.52rem; }
 .gm-results-layout {
@@ -2525,22 +2488,14 @@ body {
 .gm-results-scroll:focus-visible { outline-offset: -2px; }
 #load-more { margin-block-start: 0.55rem; background: var(--gm-surface); }
 .gm-shop-list { gap: 0.55rem; margin-bottom: 0; }
-.gm-shop-card {
-  grid-template-columns: clamp(4.7rem, 26%, 8.5rem) minmax(0, 1fr);
-  grid-template-areas: "photo body" "facts facts" "actions actions";
-  gap: 0.55rem 0.8rem;
-  padding: 0.68rem;
-}
 .gm-shop-card::before { content: none; }
 .gm-shop-card:hover { transform: none; box-shadow: var(--gm-shadow); }
 .gm-shop-card:hover .gm-shop-photo-card img { transform: none; }
 .gm-shop-card.is-selected { outline: 2px solid var(--gm-primary); outline-offset: -2px; }
 .gm-shop-card .gm-shop-photo { grid-area: photo; }
 .gm-shop-card .gm-shop-photo figcaption { display: none; }
-.gm-shop-card .gm-shop-body { grid-area: body; gap: 0.3rem; align-content: start; }
 .gm-shop-photo img { aspect-ratio: 1.16; border-radius: 0.65rem; }
 .gm-shop-photo.is-placeholder img { object-fit: contain; background: var(--gm-surface-2); }
-.gm-shop-name { font-size: clamp(1.07rem, 1.5vw, 1.25rem); line-height: 1.35; }
 .gm-shop-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 0.26rem 0.55rem; }
 .gm-shop-line, .gm-shop-genre, .gm-shop-catch { font-size: 0.875rem; line-height: 1.45; }
 .gm-shop-genre {
@@ -2567,35 +2522,89 @@ body {
 .gm-shop-line i, .gm-shop-genre i { color: var(--gm-primary); }
 .gm-shop-distance { width: auto; align-items: start; background: none; color: var(--gm-text); padding: 0; font-weight: 750; }
 .gm-shop-catch { color: var(--gm-muted); }
-.gm-shop-facts {
-  grid-area: facts;
-  gap: 0.32rem;
-  padding-block-start: 0.48rem;
-  border-block-start: 1px solid var(--gm-border);
-}
-.gm-shop-facts li, #shop-info li { gap: 0.38rem; }
-.gm-shop-facts li > div, #shop-info li > div {
+#shop-info li { gap: 0.38rem; }
+#shop-info li > div {
   display: grid;
   flex: 1;
   grid-template-columns: 4.7em minmax(0, 1fr);
   column-gap: 0.36rem;
 }
-.gm-shop-facts .gm-info-label, #shop-info .gm-info-label { font-size: 0.85rem; }
-.gm-shop-facts .gm-info-value, #shop-info .gm-info-value { font-size: 0.875rem; }
-.gm-card-actions {
-  grid-area: actions;
-  display: flex;
-  align-items: center;
-  justify-content: end;
-  gap: 0.42rem;
-}
+#shop-info .gm-info-label { font-size: 0.85rem; }
+#shop-info .gm-info-value { font-size: 0.875rem; }
 .gm-card-actions > .gm-heart-btn,
 .gm-map-preview-actions > .gm-heart-btn {
   margin: 0;
   border: 1px solid var(--gm-border-strong);
   border-radius: var(--gm-control-radius);
 }
-.gm-card-actions > .gm-btn-primary { min-inline-size: 6rem; }
+/* ---------- 店舗カード（一覧・お気に入り） ----------
+   上段：写真｜店名・ジャンル・キャッチ・住所・距離
+   下段：夜の予算・営業時間・定休日（要約）｜詳細ボタン */
+.gm-shop-card {
+  grid-template-columns: clamp(5.5rem, 27%, 8rem) minmax(0, 1fr);
+  grid-template-areas: "photo body" "foot foot";
+  gap: 0.6rem 0.85rem;
+  padding: 0.8rem;
+}
+.gm-shop-card .gm-shop-photo { align-self: start; }
+.gm-shop-card .gm-shop-photo img { aspect-ratio: 1.2; }
+.gm-shop-card .gm-shop-body { grid-area: body; display: grid; gap: 0.3rem; align-content: start; }
+.gm-shop-head { display: flex; align-items: flex-start; gap: 0.25rem; }
+.gm-shop-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-size: 1.0625rem;
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.gm-shop-head .gm-heart-btn { width: 2.5rem; height: 2.5rem; margin: -0.35rem -0.35rem 0 0; font-size: 1.2rem; }
+.gm-shop-card .gm-shop-genre { font-size: 0.8125rem; }
+.gm-shop-card .gm-shop-lunch { font-size: 0.8125rem; }
+.gm-shop-card .gm-shop-catch { font-size: 0.875rem; line-height: 1.5; color: var(--gm-text); }
+.gm-shop-card .gm-shop-address { font-size: 0.8125rem; color: var(--gm-muted); }
+.gm-shop-card .gm-shop-distance { font-size: 0.875rem; }
+/* 営業時間などは全幅で表示し、詳細ボタンは最終行（定休日）の右に置く */
+.gm-shop-foot {
+  grid-area: foot;
+  position: relative;
+  padding-block-start: 0.6rem;
+  border-block-start: 1px dashed var(--gm-border-strong);
+}
+.gm-shop-facts { min-width: 0; margin: 0; gap: 0.22rem; }
+.gm-shop-facts li:last-child { min-block-size: 2.75rem; align-items: center; padding-inline-end: 6.5rem; }
+.gm-shop-foot:has(.gm-card-actions > :nth-child(2)) .gm-shop-facts li:last-child { padding-inline-end: 12rem; }
+.gm-shop-facts li { gap: 0.4rem; align-items: flex-start; }
+.gm-shop-facts .gm-info-icon { width: 1rem; margin-top: 0.15rem; font-size: 0.8125rem; }
+.gm-shop-facts li > div {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 4.6em minmax(0, 1fr);
+  column-gap: 0.4rem;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+.gm-shop-facts .gm-info-label { font-size: inherit; color: var(--gm-muted); }
+.gm-shop-facts .gm-info-value {
+  font-size: inherit;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.gm-shop-facts .is-clamp-1 .gm-info-value { -webkit-line-clamp: 1; white-space: normal; }
+.gm-shop-facts .is-clamp-2 .gm-info-value { -webkit-line-clamp: 2; }
+.gm-card-actions { position: absolute; inset-inline-end: 0; inset-block-end: 0; display: flex; align-items: center; gap: 0.4rem; }
+.gm-card-actions > .gm-detail-btn { min-inline-size: 5.5rem; gap: 0.35rem; }
+@media (max-width: 479.98px) {
+  .gm-shop-card { gap: 0.55rem 0.7rem; padding: 0.7rem; }
+  .gm-shop-name { font-size: 1rem; }
+  .gm-shop-facts li > div { grid-template-columns: 4.3em minmax(0, 1fr); }
+  .gm-card-actions > .gm-detail-btn { min-inline-size: 4.5rem; padding-inline: 0.6rem; }
+  .gm-shop-facts li:last-child { padding-inline-end: 5.5rem; }
+}
 .gm-heart-labeled {
   display: inline-flex;
   gap: 0.45rem;
@@ -2673,7 +2682,7 @@ body {
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 0.15rem 0.75rem;
-  font-size: 0.77rem;
+  font-size: 0.8125rem;
   color: var(--gm-muted);
 }
 .gm-map-caption a { min-block-size: 24px; }
@@ -2722,7 +2731,7 @@ body {
   padding: 0.2rem 0.35rem calc(0.2rem + env(safe-area-inset-bottom));
   box-shadow: none;
 }
-.gm-bottom-nav a { min-height: 44px; padding: 0.18rem; color: var(--gm-text); border-radius: 0.55rem; font-size: 0.73rem; }
+.gm-bottom-nav a { min-height: 44px; padding: 0.18rem; color: var(--gm-text); border-radius: 0.55rem; font-size: 0.75rem; }
 .gm-bottom-nav a > i { width: auto; height: 1.35rem; }
 .gm-bottom-nav a[aria-current="page"] > i { color: inherit; background: none; box-shadow: none; }
 
@@ -2735,39 +2744,24 @@ body {
       url("../assets/images/district-town.png") right 1rem bottom / 13rem auto no-repeat;
     background-blend-mode: multiply;
   }
-  .gm-search-tools {
-    grid-template-columns: minmax(10rem, 1fr) minmax(7rem, auto) minmax(9rem, auto) minmax(6.5rem, auto) minmax(6.5rem, auto) minmax(9.8rem, auto);
-    grid-template-areas: "keyword distance sort filter lunch view" "genre genre genre genre genre genre";
-  }
-  .gm-genre-strip { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; gap: 0.6rem; }
-  .gm-genre-heading { display: block; color: var(--gm-muted); font-size: 0.86rem; font-weight: 750; }
   .gm-results-meta { gap: 0.4rem 0.75rem; }
   .gm-results-layout:has(#map-panel:not([hidden])) { grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); }
   #page-results.is-map-view .gm-results-layout:has(#map-panel:not([hidden])) { grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.2fr); }
   .gm-bottom-nav { display: none; }
 }
-@media (min-width: 640px) {
-  .gm-shop-card {
-    grid-template-columns: clamp(5rem, 23%, 8.5rem) minmax(0, 1fr) auto;
-    grid-template-areas: "photo body actions" "photo facts actions";
-    gap: 0.5rem 0.8rem;
-  }
-  .gm-shop-card .gm-card-actions { flex-direction: column; align-items: stretch; }
-  .gm-shop-card .gm-card-actions > .gm-heart-btn { align-self: end; }
-}
 @media (max-width: 1023.98px) {
   .gm-results-meta {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: "count actions" "updated status";
+    grid-template-areas: "count actions" "status updated";
     gap: 0.14rem 0.32rem;
   }
   #result-count { grid-area: count; }
   .gm-result-actions { grid-area: actions; justify-content: end; }
-  #last-updated { grid-area: updated; margin-inline-start: 0; }
-  #acquisition-status { grid-area: status; justify-self: end; max-inline-size: min(48vw, 18rem); }
-  .is-map-view .gm-search-tools { grid-template-areas: "keyword filter" "view lunch"; }
-  .is-map-view .gm-search-tools :is(.gm-search-distance, .gm-search-sort, .gm-genre-strip) { display: none; }
+  #last-updated { grid-area: updated; justify-self: end; align-self: center; margin-inline-start: 0; }
+  #acquisition-status { grid-area: status; justify-self: start; min-inline-size: 0; }
+  #acquisition-status.gm-limit-pill { white-space: normal; }
+  .gm-results-meta:has(#acquisition-status:empty) #last-updated { grid-column: 1 / -1; justify-self: start; }
   .gm-results-layout:has(#map-preview:not([hidden])) { min-block-size: 16rem; }
 }
 @media (max-width: 639.98px) {
@@ -2789,38 +2783,19 @@ body {
   body.gm-needs-consent .gm-brand-title,
   body:has(:is(#location-modal, #shop-modal).show) .gm-brand-title { font-size: 1.3rem; }
   .gm-global-alerts:has(> :not([hidden])) { margin-bottom: 0.55rem; }
-  .gm-results-meta { font-size: 0.75rem; }
+  .gm-results-meta { font-size: 0.8125rem; }
   #acquisition-status.gm-notice { font-size: inherit; }
-  .gm-shop-card {
-    grid-template-columns: clamp(4.8rem, 24%, 6.5rem) minmax(0, 1fr);
-    grid-template-areas: "photo body" "actions actions" "facts facts";
-    gap: 0.42rem 0.6rem;
-  }
-  .gm-card-actions { justify-content: start; flex-wrap: wrap; }
-  .gm-card-actions > .gm-btn { min-inline-size: 0; padding-inline: 0.5rem; }
-  .gm-card-actions > .gm-btn-primary { flex: 1 1 6rem; }
-  .gm-shop-facts .gm-info-icon { width: 0.95rem; }
-  .gm-shop-facts li > div { grid-template-columns: 4.2em minmax(0, 1fr); }
   #map-preview { grid-template-columns: auto minmax(0, 1fr) auto; }
   #map-preview .gm-map-preview-actions { grid-column: 1 / -1; grid-row: 2; }
   #map-preview .gm-map-preview-actions > .gm-btn { flex: 1; }
-  .gm-footer { padding-block: 0.16rem; font-size: 0.69rem; }
+  .gm-footer { padding-block: 0.16rem; font-size: 0.75rem; }
 }
 @media (max-width: 420px) {
   #quick-save-preset { min-inline-size: 44px; }
   #quick-save-preset > span { display: none; }
 }
 @media (max-width: 359.98px) {
-  .gm-search-tools { gap: 0.33rem; }
-  .gm-search-tools .gm-select-wrap > .gm-input { padding-inline-start: 1.62rem; font-size: 0.82rem; }
-  .gm-search-tools .gm-select-wrap > i { inset-inline-start: 0.46rem; }
-  .gm-view-switch button > i { display: none; }
   #result-count { font-size: 0.9rem; }
-  #acquisition-status { max-inline-size: 44vw; }
-}
-@media (max-width: 1023.98px) and (max-height: 640px) {
-  .gm-search-tools { grid-template-areas: "keyword filter" "view lunch"; }
-  .gm-search-tools :is(.gm-search-distance, .gm-search-sort, .gm-genre-strip) { display: none; }
 }
 
 @media (min-width: 640px) and (max-width: 1023.98px) {
@@ -2829,30 +2804,16 @@ body {
   .gm-header-inner { justify-content: start; }
   .gm-district { background: transparent; }
   .gm-district-inner { padding-inline: 0.5rem 1rem; }
-  .gm-search-tools {
-    grid-template-columns: minmax(10rem, 1.5fr) repeat(2, minmax(7rem, 1fr));
-    grid-template-areas: "keyword distance sort" "view filter lunch" "genre genre genre";
-  }
   .gm-results-meta { display: flex; gap: 0.35rem 0.65rem; }
   #last-updated { margin-inline-start: auto; }
-  .gm-shop-card { grid-template-columns: minmax(5rem, min(20%, 7rem)) minmax(0, 1fr) auto; }
-  .is-map-view .gm-search-tools {
-    grid-template-columns: minmax(8rem, 1fr) minmax(8.8rem, auto) repeat(2, minmax(6.5rem, auto));
-    grid-template-areas: "keyword view filter lunch";
-  }
-}
-@media (min-width: 640px) and (max-width: 1023.98px) and (max-height: 640px) {
-  .gm-search-tools {
-    grid-template-columns: minmax(8rem, 1fr) minmax(8.8rem, auto) repeat(2, minmax(6.5rem, auto));
-    grid-template-areas: "keyword view filter lunch";
-  }
 }
 
 /* 地点・プリセット・お気に入り */
 .gm-workspace-head { flex-wrap: wrap; gap: 0.55rem 0.85rem; }
 .gm-workspace-head > p { width: 100%; }
 .gm-workspace-head > .gm-btn { flex: 1 0 auto; }
-.gm-workspace { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+.gm-workspace { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; align-items: start; }
+.gm-workspace > .gm-list-cards { align-content: start; }
 .gm-workspace > * { min-width: 0; }
 .gm-workspace > div:empty { display: none; }
 .gm-storage-note { margin-block: 1rem 0; }
@@ -2904,9 +2865,10 @@ body {
 /* 設定 */
 .gm-settings-layout, .gm-settings-cards, #settings-form { display: grid; gap: 0.8rem; min-width: 0; }
 .gm-settings-nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.35rem; align-content: start; }
-.gm-settings-nav > button { flex-direction: column; padding: 0.4rem 0.22rem; font-size: 0.73rem; }
+.gm-settings-nav > button { flex-direction: column; padding: 0.4rem 0.22rem; font-size: 0.75rem; }
 .gm-settings-nav > button > i { font-size: 1.25em; }
-.gm-data-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: 0.5rem; }
+.gm-data-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+.gm-data-actions > .gm-btn { white-space: nowrap; padding-inline: 0.5rem; }
 #settings-version { margin-inline-start: auto; }
 #settings-version + i { margin-inline-start: 0; }
 .gm-menu-list a { min-height: 44px; }
@@ -2914,8 +2876,6 @@ body {
 .gm-setting-row .gm-segment label { white-space: normal; overflow-wrap: anywhere; padding-inline: 0.45rem; text-align: center; }
 
 /* 絞り込み */
-#filter-form { display: grid; gap: 0.65rem; }
-#filter-form > * { min-width: 0; padding-bottom: 0.55rem; border-bottom: 1px solid var(--gm-border); }
 .gm-filter-radii { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.35rem; }
 .gm-filter-radii label, #filter-form .gm-toggle-chip, #filter-form .gm-check {
   display: flex;
@@ -2962,21 +2922,12 @@ body {
 #filter-form .gm-check-icon { display: none; }
 #filter-form .gm-check-grid, #filter-form .gm-toggle-chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.4rem; }
 #filter-form input[type="checkbox"] { flex-shrink: 0; }
-.gm-filter-genre-tools { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.5rem; }
-.gm-filter-genre-tools .gm-notice { margin-inline-start: auto; }
-.gm-filter-sort { display: flex; align-items: center; gap: 0.55rem; }
-.gm-filter-sort select { width: auto; flex: 1 1 10rem; min-width: 0; }
-.gm-sheet-footer { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 0.45rem; padding: 0.55rem 0.9rem; }
-#filter-result-count { grid-column: 1 / -1; align-self: center; }
-#filter-result-count:empty { display: none; }
-#reset-filters { grid-column: 1; grid-row: 2; }
-#filter-apply { grid-column: 2; grid-row: 2; min-height: 44px; padding-inline: 0.45rem; }
 
 /* 店舗詳細と共有 */
 #shop-modal .modal-dialog { --bs-modal-width: 56rem; }
 .gm-shop-heading { justify-content: space-between; gap: 0.55rem; }
 .gm-shop-heading .gm-btn { flex-shrink: 0; }
-.gm-shop-modal-title { display: flex; align-items: center; gap: 0.55rem; font-size: clamp(1.25rem, 2.4vw, 1.9rem); }
+.gm-shop-modal-title { display: flex; align-items: center; gap: 0.55rem; font-size: clamp(1.2rem, 2vw, 1.5rem); }
 .gm-shop-modal-title i {
   display: grid;
   place-items: center;
@@ -3040,7 +2991,7 @@ body {
 }
 .gm-detail-box .gm-feature > i { color: var(--gm-primary); }
 .gm-shop-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.gm-shop-actions > .gm-shop-source-note { grid-column: 1 / -1; color: var(--gm-muted); font-size: 0.78rem; }
+.gm-shop-actions > .gm-shop-source-note { grid-column: 1 / -1; color: var(--gm-muted); font-size: 0.8125rem; }
 .gm-shop-source-note i { margin-inline-end: 0.35rem; }
 .gm-shop-actions > .gm-btn { padding-inline: 0.45rem; font-size: 0.84rem; }
 #detail-share-slot:has(> [hidden]), #detail-share-slot:empty, #shop-fetched:empty, #shop-message:empty { display: none; }
@@ -3090,7 +3041,7 @@ body:has(#location-modal.show) .gm-main { visibility: hidden; }
   border-radius: var(--gm-control-radius);
   font-size: 0.84rem;
 }
-#location-title { grid-column: 2; justify-self: center; font-size: clamp(1.15rem, 2.5vw, 1.85rem); text-align: center; }
+#location-title { grid-column: 2; justify-self: center; font-size: clamp(1.15rem, 2vw, 1.5rem); text-align: center; }
 .gm-location-editor { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 0.8rem; }
 .gm-location-method { grid-column: 1 / -1; }
 .gm-method-grid { grid-template-columns: minmax(0, 1fr); gap: 0.35rem; }
@@ -3192,13 +3143,6 @@ html[data-theme="dark"] .gm-onboarding-art { mix-blend-mode: normal; border-radi
   .gm-settings-cards, #settings-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #settings-form { grid-column: 1 / -1; }
   .gm-filter-radii { grid-template-columns: repeat(7, minmax(0, 1fr)); }
-  #filter-form .gm-toggle-chips { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  #filter-form .gm-check-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .gm-sheet-footer { grid-template-columns: minmax(0, 1fr) auto auto; gap: 0.55rem; }
-  #filter-result-count { grid-column: auto; }
-  #reset-filters { grid-column: 2; }
-  #filter-apply { grid-column: 3; }
-  #reset-filters, #filter-apply { grid-row: 1; min-width: 8rem; }
   .gm-shop-lead { grid-template-columns: minmax(0, 0.77fr) minmax(0, 1.23fr); gap: 0.85rem; }
   .gm-detail-box .gm-feature-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .gm-shop-actions { display: flex; }
@@ -3246,7 +3190,7 @@ html[data-theme="dark"] .gm-onboarding-art { mix-blend-mode: normal; border-radi
   .gm-favorite-tools + #refresh-favorites { flex: 0 0 auto; }
   #page-favorites .gm-workspace.has-share #favorite-share-slot { grid-row: 1; }
   #location-title { grid-column: 1 / -1; }
-  .gm-shop-overview { grid-row: 1; }
+  #shop-hero .gm-shop-photo img { max-height: 12rem; }
   body:has(:is(#location-modal, #shop-modal).show) .gm-district { display: none; }
   body:has(:is(#location-modal, #shop-modal).show) .gm-main { visibility: hidden; }
   body:has(#shop-modal.show) .modal-backdrop { opacity: 0; }
@@ -3267,7 +3211,7 @@ html[data-theme="dark"] .gm-onboarding-art { mix-blend-mode: normal; border-radi
   .gm-filter-radii { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .gm-detail-box .gm-feature-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .gm-settings-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .gm-bottom-nav a { padding-inline: 0; font-size: 0.7rem; }
+  .gm-bottom-nav a { padding-inline: 0; font-size: 0.75rem; }
 }
 
 /* 横向きや拡大表示では、残りの高さで一覧と操作欄を二重にスクロールさせない。 */
@@ -3301,4 +3245,338 @@ html[data-theme="dark"] .gm-onboarding-art { mix-blend-mode: normal; border-radi
   #filter-sheet:not(:is(.show, .showing, .hiding)) { display: none; }
   #filter-sheet .offcanvas-body { flex: 0 0 auto; overflow: visible; }
   .offcanvas-backdrop { transition: none; }
+}
+
+/* =====================================================
+   検索パネル（店舗検索の上部）
+   スマホ：店名｜絞り込み ／ 一覧・地図｜距離｜並び替え ／ ランチ＋ジャンル（横スクロール）
+   768px以上：1行に操作をまとめ、PC ではジャンルを折り返して全件表示
+===================================================== */
+.gm-search-panel { display: grid; gap: 0.5rem; min-inline-size: 0; }
+.gm-search-tools {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-areas: "keyword keyword filter" "view distance sort";
+  align-items: stretch;
+  gap: 0.45rem;
+}
+.gm-search-keyword { grid-area: keyword; }
+.gm-search-distance { grid-area: distance; }
+.gm-search-sort { grid-area: sort; }
+.gm-search-tools .gm-select-wrap > .gm-input { min-block-size: 44px; padding-block: 0.35rem; }
+.gm-search-tools select.gm-input { padding-inline-end: 1.9rem; text-overflow: ellipsis; }
+#open-filter {
+  grid-area: filter;
+  gap: 0.4rem;
+  min-block-size: 44px;
+  padding-inline: 0.85rem;
+  white-space: nowrap;
+}
+#open-filter .gm-badge { min-inline-size: 1.35rem; font-size: 0.75rem; }
+.gm-view-switch {
+  grid-area: view;
+  gap: 0.2rem;
+  padding: 0.2rem;
+  border-radius: var(--gm-control-radius);
+  box-shadow: none;
+}
+.gm-view-switch button {
+  min-block-size: 2.35rem;
+  min-inline-size: 0;
+  gap: 0.35rem;
+  padding-inline: 0.7rem;
+  border-radius: 0.55rem;
+  font-size: 0.9375rem;
+  white-space: nowrap;
+}
+
+/* ランチ＋ジャンルのクイック選択 */
+.gm-quick-strip { display: flex; align-items: center; gap: 0.5rem; min-inline-size: 0; }
+.gm-quick-divider { flex: 0 0 1px; align-self: stretch; margin-block: 0.45rem; background: var(--gm-border-strong); }
+.gm-genre-heading { display: none; }
+.gm-quick-chip,
+.gm-genre-tile {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.4rem;
+  min-block-size: 40px;
+  padding: 0 0.85rem;
+  border: 1px solid var(--gm-border-strong);
+  border-radius: 999px;
+  background: var(--gm-surface);
+  color: var(--gm-text);
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.gm-quick-chip i, .gm-genre-tile i { color: var(--gm-primary); }
+.gm-quick-chip:hover, .gm-genre-tile:hover { border-color: var(--gm-primary); }
+.gm-quick-chip[aria-pressed="true"],
+.gm-genre-tile[aria-pressed="true"] {
+  border-color: var(--gm-primary);
+  background: var(--gm-accent);
+  color: var(--gm-accent-text);
+  box-shadow: inset 0 0 0 1px var(--gm-primary);
+}
+.gm-genre-tile.is-empty { color: var(--gm-muted); border-style: dashed; }
+.gm-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 1.5rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  background: var(--gm-surface-2);
+  color: var(--gm-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+[aria-pressed="true"] > .gm-count,
+:checked ~ .gm-opt-count .gm-count { background: var(--gm-primary); color: var(--gm-on-primary); }
+.gm-genre-choices {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+  gap: 0.4rem;
+  min-inline-size: 0;
+  overflow-x: auto;
+  padding: 2px;
+  scroll-padding-inline: 2px;
+  /* 右端に続きがあることを示す */
+  mask-image: linear-gradient(to right, #000 calc(100% - 1.5rem), transparent);
+}
+
+/* 適用中の条件 */
+.gm-active-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-inline-size: 0;
+  padding: 0.3rem 0.4rem 0.3rem 0.75rem;
+  border-radius: var(--gm-control-radius);
+  background: var(--gm-surface-2);
+}
+.gm-active-bar[hidden] { display: none; }
+.gm-active-label { flex: 0 0 auto; color: var(--gm-muted); font-size: 0.8125rem; font-weight: 700; }
+#active-chips {
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+  gap: 0.35rem;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 2px;
+  overflow-x: auto;
+}
+#active-chips > li { flex: 0 0 auto; }
+#active-chips .gm-chip-filter { min-block-size: 34px; font-size: 0.8125rem; }
+.gm-text-btn {
+  flex: 0 0 auto;
+  min-block-size: 36px;
+  padding: 0 0.4rem;
+  border: 0;
+  background: none;
+  color: var(--gm-primary);
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.gm-text-btn:hover { text-decoration-thickness: 2px; }
+
+/* 地図表示・横向き（高さが低い画面）では一覧の領域を優先する */
+@media (max-width: 1023.98px) {
+  .is-map-view .gm-quick-strip { display: none; }
+}
+@media (max-width: 1023.98px) and (max-height: 640px) {
+  .gm-quick-strip { display: none; }
+}
+@media (max-width: 639.98px) {
+  .gm-view-switch button > i { display: none; }
+  .gm-view-switch button { padding-inline: 0.65rem; }
+}
+@media (max-width: 379.98px) {
+  .gm-view-switch button { padding-inline: 0.5rem; }
+  .gm-search-tools .gm-select-wrap > .gm-input { padding-inline-start: 1.7rem; }
+  .gm-search-tools .gm-select-wrap > i { inset-inline-start: 0.5rem; }
+}
+@media (min-width: 768px) {
+  .gm-search-tools {
+    grid-template-columns: minmax(10rem, 1fr) minmax(8rem, 10rem) minmax(8rem, 10rem) auto auto;
+    grid-template-areas: "keyword distance sort filter view";
+  }
+}
+@media (min-width: 1024px) {
+  .gm-search-panel { gap: 0.55rem; }
+  .gm-genre-heading { display: block; flex: 0 0 auto; color: var(--gm-muted); font-size: 0.875rem; font-weight: 700; }
+  #active-chips { flex-wrap: wrap; overflow: visible; }
+}
+
+/* =====================================================
+   絞り込みシート
+===================================================== */
+#filter-scope { margin-block-end: 0.25rem; }
+#filter-form { display: grid; gap: 0; }
+.gm-filter-section {
+  display: grid;
+  gap: 0.6rem;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0.95rem 0;
+  border: 0;
+  border-block-end: 1px solid var(--gm-border);
+}
+.gm-filter-section:last-child { border-block-end: 0; }
+.gm-filter-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  float: none;
+  inline-size: auto;
+  margin: 0 0 0.6rem;
+  padding: 0;
+  color: var(--gm-text);
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1.4;
+}
+h3.gm-filter-title { margin-block-end: 0; }
+.gm-filter-title > i { inline-size: 1.15rem; color: var(--gm-primary); text-align: center; }
+.gm-filter-hint { margin: 0; color: var(--gm-muted); font-size: 0.8125rem; }
+.gm-filter-subhead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.2rem 0.75rem; }
+.gm-filter-genre-tools { display: flex; gap: 0.2rem; }
+.gm-filter-warning { margin: 0; color: var(--gm-warning); font-size: 0.8125rem; font-weight: 700; }
+.gm-filter-warning:empty, .gm-filter-warning[hidden] { display: none; }
+
+.gm-filter-sorts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.4rem; }
+.gm-filter-radii label, .gm-filter-sorts label, #filter-form .gm-toggle-chip, #filter-form .gm-check { font-size: 0.875rem; }
+.gm-filter-sorts label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 44px;
+  padding: 0.25rem 0.4rem;
+  border: 1px solid var(--gm-border-strong);
+  border-radius: var(--gm-control-radius);
+  background: var(--gm-surface);
+  color: var(--gm-text);
+  font-weight: 700;
+  text-align: center;
+  cursor: pointer;
+}
+.gm-filter-sorts input:checked + label { border-color: var(--gm-primary); color: var(--gm-on-primary); background: var(--gm-grad-primary); }
+.gm-filter-sorts input:focus-visible + label { outline: 3px solid var(--gm-focus); outline-offset: 2px; }
+
+/* 候補（ジャンル・設備）：チェック｜名称｜件数 */
+#filter-form .gm-toggle-chips,
+#filter-form .gm-check-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.4rem; }
+#filter-form .gm-toggle-chip span:not(.visually-hidden) {
+  display: inline;
+  min-block-size: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font-size: inherit;
+}
+#filter-form .gm-toggle-chip input:checked + span::before { content: none; }
+#filter-form .gm-toggle-chip, #filter-form .gm-check { gap: 0.45rem; padding: 0.3rem 0.55rem; text-align: start; }
+#filter-form .gm-opt-name { flex: 1 1 auto; min-inline-size: 0; line-height: 1.35; overflow-wrap: anywhere; }
+#filter-form .gm-opt-name small { display: block; color: var(--gm-muted); font-size: 0.75rem; font-weight: 600; }
+#filter-form .gm-opt-count { flex: 0 0 auto; }
+#filter-form #genre-options .gm-count,
+#filter-form #condition-options .gm-count { display: inline-flex; padding: 0.05rem 0.4rem; border-radius: 999px; }
+#filter-form .gm-toggle-chip.is-empty, #filter-form .gm-check.is-empty { color: var(--gm-muted); border-style: dashed; }
+#filter-form .gm-switch-row { margin-block-start: 0.2rem; }
+
+/* シート下部：件数｜リセット｜N件を表示 */
+.gm-sheet-footer {
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.7rem 1rem calc(0.7rem + env(safe-area-inset-bottom));
+}
+.gm-sheet-count { display: grid; margin: 0; line-height: 1.2; }
+.gm-sheet-count-label { color: var(--gm-muted); font-size: 0.75rem; font-weight: 700; }
+#filter-result-count { color: var(--gm-text); font-size: 1.25rem; font-weight: 800; }
+.gm-sheet-count:has(#filter-result-count:empty) { display: none; }
+#reset-filters { min-block-size: 44px; gap: 0.35rem; padding-inline: 0.85rem; }
+#filter-apply { min-block-size: 48px; gap: 0.45rem; padding-inline: 0.75rem; font-size: 1rem; }
+
+@media (min-width: 640px) {
+  .gm-filter-sorts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  #filter-form .gm-toggle-chips, #filter-form .gm-check-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .gm-sheet-footer { grid-template-columns: minmax(0, 1fr) auto auto; padding-inline: 1.25rem; }
+  #filter-apply { min-inline-size: 12rem; }
+}
+
+.gm-genre-more { color: var(--gm-primary); border-style: dashed; }
+.gm-genre-more[hidden] { display: none; }
+.gm-genre-more i { font-size: 0.75rem; }
+.gm-more-short { display: none; }
+@media (max-width: 639.98px) {
+  .gm-genre-more { padding-inline: 0.7rem; }
+  .gm-more-long { display: none; }
+  .gm-more-short { display: inline; }
+  /* 2段目（一覧・地図｜距離｜並び替え）が切れないよう内側の余白を詰める */
+  .gm-search-tools .gm-search-distance > .gm-input,
+  .gm-search-tools .gm-search-sort > .gm-input { padding-inline: 0.7rem 0.3rem; }
+  .gm-search-tools .gm-search-distance > i,
+  .gm-search-tools .gm-search-sort > i { display: none; }
+}
+
+/* 絞り込みシート：fieldset の見出し下の余白を詰める */
+fieldset.gm-filter-section { padding-block-start: 0; }
+fieldset.gm-filter-section > .gm-filter-title { padding-block-start: 0.95rem; margin-block-end: 0.5rem; }
+/* 候補の件数は右端に数字で表示（選択中は強調） */
+#filter-form .gm-count {
+  display: inline;
+  min-inline-size: 0;
+  min-block-size: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--gm-muted);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+#filter-form :checked ~ .gm-opt-count .gm-count { background: none; color: var(--gm-accent-text); }
+
+/* =====================================================
+   アイコンと文字を上下中央にそろえる（店舗情報・カード・地点など）
+===================================================== */
+.gm-info-list li,
+.gm-shop-facts li,
+.gm-shop-line,
+.gm-shop-genre,
+.gm-shop-lunch,
+.gm-shop-tags,
+.gm-chip { align-items: center; }
+.gm-info-icon,
+.gm-shop-line-icon,
+.gm-shop-facts .gm-info-icon { margin-block: 0; line-height: 1; }
+.gm-info-list li > div,
+.gm-shop-facts li > div,
+.gm-detail-box .gm-info-list > li > div { align-items: center; }
+.gm-detail-box h3 { display: flex; align-items: center; gap: 0.45rem; }
+#location-list .gm-list-sub,
+#preset-list .gm-list-sub { display: flex; align-items: center; }
+
+/* 店舗詳細：店舗画像と「画像提供」表記を左列の上下中央に置く */
+#shop-hero { display: flex; align-self: center; justify-content: center; min-inline-size: 0; }
+#shop-hero .gm-shop-photo { inline-size: 100%; margin: 0; }
+#shop-hero .gm-shop-photo figcaption {
+  position: static;
+  margin-block-start: 0.35rem;
+  padding: 0;
+  background: none;
+  color: var(--gm-muted);
+  font-size: 0.75rem;
+  text-align: center;
 }

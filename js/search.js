@@ -99,6 +99,23 @@
     return `${text.endsWith(".0") ? text.slice(0, -2) : text}km`;
   }
 
+  /**
+   * 営業時間の原文を読みやすく整形する（表示専用。文言は変えず区切りだけを補う）
+   * - API の原文は「11:30～14:0017:30～23:00」のように時間帯が連結される場合があるため、
+   *   時刻の直後に別の時刻が続く箇所へ「、」を入れる。
+   * - 「…）祝前日: 」「…20:00土、日」のように次の曜日区分が続く箇所で改行する。
+   */
+  function formatOpenHours(text) {
+    if (typeof text !== "string") {
+      return "";
+    }
+
+    return text
+      .replace(/(\d{1,2}:\d{2})(?=翌?\d{1,2}:\d{2})/g, "$1、")
+      .replace(/([）)]|\d:\d{2})[ \u3000]*(?=[月火水木金土日祝](?:[～〜、・:：]|曜|前日|日))/g, "$1\n")
+      .trim();
+  }
+
   function withDistance(shop, location) {
     if (
       !location ||
@@ -389,6 +406,41 @@
     return sortShops(result, filters.sort);
   }
 
+  /**
+   * 絞り込みの候補ごとの件数（選ぶ前に結果の件数が分かるようにする）
+   * - ジャンル：ジャンル以外の条件を満たす店舗を、ジャンル名ごとに数える（OR条件のため）
+   * - 設備条件：現在の条件にその条件を加えた場合の件数（AND条件のため）
+   */
+  function genreCounts(shops, filters, favoriteIds = []) {
+    const favoriteSet = new Set(favoriteIds);
+    const base = { ...filters, genreNames: null };
+    const counts = new Map();
+
+    for (const shop of shops) {
+      if (shop.genre && matches(shop, base, favoriteSet)) {
+        counts.set(shop.genre, (counts.get(shop.genre) || 0) + 1);
+      }
+    }
+
+    return counts;
+  }
+
+  function conditionCounts(shops, filters, favoriteIds = []) {
+    const favoriteSet = new Set(favoriteIds);
+    const counts = new Map();
+
+    for (const condition of Object.keys(CONDITIONS)) {
+      const conditions = filters.conditions.includes(condition)
+        ? filters.conditions
+        : [...filters.conditions, condition];
+      const next = { ...filters, conditions };
+
+      counts.set(condition, shops.filter((shop) => matches(shop, next, favoriteSet)).length);
+    }
+
+    return counts;
+  }
+
   /* ====================================
        07. 条件の要約
     ==================================== */
@@ -496,6 +548,7 @@
     distance,
     walkingMinutes,
     formatDistance,
+    formatOpenHours,
     withDistance,
     fetchNearby,
     normalize,
@@ -504,6 +557,8 @@
     conditionValue,
     sortShops,
     filter,
+    genreCounts,
+    conditionCounts,
     isDefaultFilters,
     countActiveFilters,
     describeFilters,

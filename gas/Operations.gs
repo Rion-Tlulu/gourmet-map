@@ -3,7 +3,9 @@
  * 公開Webアプリの操作一覧には含めない。
  */
 
-const API_USAGE_SHEET = "05_API利用管理";
+const API_USAGE_SHEET = "01_API利用管理";
+// 旧名。残っていれば API_USAGE_SHEET に名前を変えて使う（集計履歴を引き継ぐ）
+const LEGACY_API_USAGE_SHEETS = ["05_API利用管理"];
 const API_USAGE_HEADERS = [
   "集計日", "API名", "呼出数", "成功数", "失敗数", "制限到達", "日次上限", "最終通信日時", "状態",
 ];
@@ -31,16 +33,99 @@ function spreadsheet_() {
 }
 
 /* ========================================
-   02. 初期セットアップ（管理者が一度だけ実行）
+   02. 管理用スプレッドシートの自動作成
+   ※ 管理者の実行・トリガー専用。公開リクエスト（doGet/doPost）からは呼ばない
+     （匿名アクセスでファイルを作成させないため。公開側は spreadsheet_() で読むだけ）
 ======================================== */
 
-function setupOperations() {
-  const ss = spreadsheet_();
+const SPREADSHEET_NAME = "グルメマップ管理";
+
+function openSpreadsheetOrNull_(id) {
+  try {
+    return SpreadsheetApp.openById(id);
+  } catch (error) {
+    return null;
+  }
+}
+
+/**
+ * 管理用スプレッドシートを用意し、SPREADSHEET_ID を最新の状態にする
+ *
+ * - SPREADSHEET_ID が未設定 → 新規作成して SPREADSHEET_ID に保存
+ * - 設定済みで開ける → そのまま使う
+ * - 設定済みで開けない（削除・権限なし等）→ replaceUnopenable が true の場合のみ新規作成し、
+ *   元の値は SPREADSHEET_ID_PREVIOUS に退避する。false の場合は ERR_CONFIG
+ *   （定期トリガーで一時的な障害のたびにファイルが増えないようにするため）
+ *
+ * 同時実行で二重に作成しないよう、呼び出し側でスクリプトロックを取得しておくこと。
+ *
+ * @param {boolean} replaceUnopenable 開けない場合に作り直すか
+ * @return {GoogleAppsScript.Spreadsheet.Spreadsheet}
+ */
+function ensureSpreadsheet_(replaceUnopenable) {
+  const props = properties_();
+
+  const current = String(props.getProperty("SPREADSHEET_ID") || "").trim();
+
+  if (current) {
+    const existing = openSpreadsheetOrNull_(spreadsheetId_());
+
+    if (existing) {
+      spreadsheetInstance_ = existing;
+      return existing;
+    }
+
+    if (!replaceUnopenable) throw new Error("ERR_CONFIG");
+  }
+
+  const ss = SpreadsheetApp.create(SPREADSHEET_NAME);
 
   ss.setSpreadsheetTimeZone("Asia/Tokyo");
 
+  // 既定の空シート（シート1）を API利用管理 として使う
+  ss.getSheets()[0].setName(API_USAGE_SHEET);
+
+  const values = { SPREADSHEET_ID: ss.getId() };
+
+  if (current) values.SPREADSHEET_ID_PREVIOUS = current;
+
+  props.setProperties(values);
+
+  spreadsheetInstance_ = ss;
+
+  console.log("管理用スプレッドシート「" + SPREADSHEET_NAME + "」を作成し、SPREADSHEET_ID に設定しました：" + ss.getUrl());
+
+  return ss;
+}
+
+/**
+ * 「01_API利用管理」シートを用意する
+ * 旧名のシートがあれば名前を変えて使い、どちらも無ければ作成する
+ *
+ * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss
+ * @param {boolean} forceFormat 既存シートでも見出し・書式を整え直すか
+ * @return {GoogleAppsScript.Spreadsheet.Sheet}
+ */
+function findOrCreateUsageSheet_(ss) {
+  const current = ss.getSheetByName(API_USAGE_SHEET);
+
+  if (current) return current;
+
+  for (let i = 0; i < LEGACY_API_USAGE_SHEETS.length; i++) {
+    const legacy = ss.getSheetByName(LEGACY_API_USAGE_SHEETS[i]);
+
+    if (legacy) return legacy.setName(API_USAGE_SHEET);
+  }
+
+  return ss.insertSheet(API_USAGE_SHEET);
+}
+
+function ensureUsageSheet_(ss, forceFormat) {
+  const sheet = findOrCreateUsageSheet_(ss);
+
+  if (!forceFormat && sheet.getLastRow() > 0) return sheet;
+
   const headers = API_USAGE_HEADERS;
-  const sheet = ss.getSheetByName(API_USAGE_SHEET) || ss.insertSheet(API_USAGE_SHEET);
   sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
   sheet.setFrozenRows(1);
   sheet.getRange(1, 1, 1, headers.length)
@@ -49,7 +134,30 @@ function setupOperations() {
     .setFontWeight("bold");
   sheet.autoResizeColumns(1, headers.length);
 
-  SpreadsheetApp.flush();
+  return sheet;
+}
+
+/* ========================================
+   03. 初期セットアップ（管理者が実行。繰り返し実行しても既存の行は保持）
+======================================== */
+
+function setupOperations() {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    // 手動実行では、開けない SPREADSHEET_ID も作り直す
+    const ss = ensureSpreadsheet_(true);
+
+    ss.setSpreadsheetTimeZone("Asia/Tokyo");
+
+    ensureUsageSheet_(ss, true);
+
+    SpreadsheetApp.flush();
+
+    return ss.getUrl();
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function writeSafeError_(requestId, action, errorCode) {
@@ -94,8 +202,9 @@ function recordApiUsage() {
   const lock = LockService.getScriptLock();
   lock.waitLock(5000);
   try {
-    const sheet = spreadsheet_().getSheetByName(API_USAGE_SHEET);
-    if (!sheet) throw new Error("ERR_CONFIG");
+    // SPREADSHEET_ID 未設定ならスプレッドシートを、シートが無ければシートを作成する。
+    // 設定済みのIDが開けない場合は作り直さず ERR_CONFIG（setupOperations で作り直す）
+    const sheet = ensureUsageSheet_(ensureSpreadsheet_(false), false);
 
     const props = properties_();
     const services = { hotpepper: "ホットペッパーグルメ", geoapify: "Geoapify" };
@@ -139,7 +248,7 @@ function diagnose() {
     return props.getProperty(key) ? "設定済み" : "未設定";
   }
 
-  CacheService.getScriptCache().removeAll(["status:v1", "flags:v1", "maintenance:v1"]);
+  CacheService.getScriptCache().removeAll(["status:v1"]);
 
   lines.push("【必須プロパティ】");
   ["HOTPEPPER_API_KEY", "GEOAPIFY_API_KEY", "SPREADSHEET_ID"].forEach(function (key) {
@@ -152,16 +261,13 @@ function diagnose() {
     lines.push("  " + key + "：" + (value === null ? "未設定" : JSON.stringify(value)));
   });
 
-  let sheetOk = false;
-
   try {
     const ss = spreadsheet_();
-    sheetOk = true;
     const names = ss.getSheets().map(function (sheet) {
       return sheet.getName();
     });
     const hasUsageSheet = names.indexOf(API_USAGE_SHEET) >= 0;
-    lines.push("【スプレッドシート】接続：OK／05_API利用管理：" + (hasUsageSheet ? "設定済み" : "未作成"));
+    lines.push("【スプレッドシート】接続：OK／" + API_USAGE_SHEET + "：" + (hasUsageSheet ? "設定済み" : "未作成"));
   } catch (error) {
     const id = props.getProperty("SPREADSHEET_ID") ? spreadsheetId_() : "";
 
@@ -173,11 +279,7 @@ function diagnose() {
           : "要確認（" + id.length + "文字。URLの /d/ と /edit の間の文字列のみを設定）"),
     );
     lines.push("  確認：①IDの誤り ②このGASを実行しているアカウントにスプレッドシートの編集権限がない ③権限の承認が未完了（エディタで setupOperations を実行して承認）");
-  }
-
-  if (sheetOk) {
-    lines.push("【09_機能管理の解釈結果】" + JSON.stringify(readFeatureFlags_()));
-    lines.push("【04_メンテナンス】" + JSON.stringify(readMaintenance_()));
+    lines.push("  ※ setupOperations を実行すると、未設定・開けない場合は新しいスプレッドシートを作成して SPREADSHEET_ID に反映します（元の値は SPREADSHEET_ID_PREVIOUS に退避）");
   }
 
   const reason = stopReason_();
@@ -189,8 +291,6 @@ function diagnose() {
           {
             SERVICE_STOPPED: "Script Properties の SERVICE_STOPPED が有効",
             API_ENABLED: "Script Properties の API_ENABLED が無効（false 等）",
-            FEATURE_FLAG_SERVICE: "シート「09_機能管理」の service が無効",
-            MAINTENANCE_SHEET: "シート「04_メンテナンス」に実施中の予定がある",
           }[reason] +
           "）"
         : "稼働中（online）"),
