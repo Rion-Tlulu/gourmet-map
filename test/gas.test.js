@@ -486,55 +486,49 @@ test("お気に入り有効時：ID形式・件数を検証し、重複を除い
   assert.match(fetched[0], /id=J000000001%2CJ000000002/);
 });
 
-test("シート「09_機能管理」：service 無効でメンテナンス、機能別の無効は ERR_DISABLED", () => {
-  const stopped = loadGas({
-    properties: PROPS,
-    sheets: opsSheets({ "09_機能管理": [["機能キー", "有効", "更新日時"], ["service", "FALSE", ""]] }),
-  });
-
-  assert.equal(post(stopped.gas, { action: "search", lat: 35.6812, lng: 139.7671 }).errorCode, "ERR_MAINTENANCE");
-  assert.equal(stopped.gas.stopReason_(), "FEATURE_FLAG_SERVICE");
-
-  const searchOff = loadGas({
-    properties: PROPS,
-    sheets: opsSheets({
-      "09_機能管理": [["機能キー", "有効", "更新日時"], ["search", "無効", ""], ["favorites", "有効", ""]],
-    }),
-  });
-
-  assert.equal(post(searchOff.gas, { action: "search", lat: 35.6812, lng: 139.7671 }).errorCode, "ERR_DISABLED");
-
-  const status = JSON.parse(searchOff.gas.doGet().text).data;
-
-  assert.equal(status.status, "online");
-  assert.equal(status.favoritesEnabled, true);
-});
-
-test("シート「04_メンテナンス」の実施中の予定でメンテナンス扱い（案内文は公開用の項目のみ）", () => {
+test("旧シート（09_機能管理・04_メンテナンス・03_お知らせ）が残っていても設定として読まない", () => {
   const { gas } = loadGas({
     properties: PROPS,
     sheets: opsSheets({
+      "09_機能管理": [["機能キー", "有効", "更新日時"], ["service", "FALSE", ""], ["favorites", "有効", ""]],
       "04_メンテナンス": [
         ["ID", "開始日時", "終了日時", "対象", "状態", "公開案内"],
-        ["M1", "", "", "全体", "実施中", "設定変更のため停止しています"],
+        ["M1", "", "", "全体", "実施中", "停止しています"],
       ],
+      "03_お知らせ": [["ID", "件名", "本文", "公開開始", "公開終了", "表示フラグ"], ["N1", "件名", "本文", "", "", true]],
     }),
   });
 
-  assert.equal(post(gas, { action: "search", lat: 35.6812, lng: 139.7671 }).errorCode, "ERR_MAINTENANCE");
-
   const status = JSON.parse(gas.doGet().text).data;
 
-  assert.equal(status.status, "maintenance");
-  assert.equal(status.maintenance.message, "設定変更のため停止しています");
-  assert.equal(gas.stopReason_(), "MAINTENANCE_SHEET");
+  assert.equal(status.status, "online");
+  assert.equal(status.maintenance, null);
+  assert.equal(status.favoritesEnabled, false);
+  assert.deepEqual(status.notices, []);
+  assert.equal(gas.stopReason_(), null);
+  assert.equal(post(gas, { action: "favorites", ids: ["J000000001"] }).errorCode, "ERR_DISABLED");
 });
 
-test("状態確認ではスプレッドシートを1回だけ開く（同一実行内で再利用）", () => {
-  const { gas, spreadsheetOpens } = loadGas({ properties: PROPS, sheets: opsSheets() });
+test("公開処理（状態確認・検索）ではスプレッドシートを開かない", () => {
+  const { gas, spreadsheetOpens } = loadGas({
+    properties: PROPS,
+    sheets: opsSheets(),
+    fetch: () => ({ status: 200, body: JSON.stringify(hotpepperPage(1, 1, 1)) }),
+  });
 
   assert.equal(JSON.parse(gas.doGet().text).ok, true);
-  assert.equal(spreadsheetOpens.length, 1);
+  assert.equal(post(gas, { action: "search", lat: 35.6812, lng: 139.7671 }).ok, true);
+  assert.equal(spreadsheetOpens.length, 0);
+});
+
+test("旧名「05_API利用管理」は「01_API利用管理」に名前を変えて集計履歴を引き継ぐ", () => {
+  const history = [["集計日", "API名"], ["2026-11-01", "ホットペッパーグルメ"]];
+  const env = loadGas({ properties: PROPS, sheets: { "05_API利用管理": history } });
+
+  env.gas.recordApiUsage();
+
+  assert.deepEqual([...env.sheets.keys()], ["01_API利用管理"]);
+  assert.equal(env.sheets.get("01_API利用管理").data[1][0], "2026-11-01");
 });
 
 test("エラーは分類・識別番号のみをログに残し、旧エラーシートへは書き込まない", () => {
@@ -569,8 +563,8 @@ test("運用セットアップはAPI利用管理だけを作り、繰り返し�
   const previousLog = [["日時", "分類"], ["2000-01-01", "ERR_API"]];
   const { gas, sheets } = loadGas({ properties: PROPS, sheets: { "06_エラーログ": previousLog } });
   gas.setupOperations();
-  assert.deepEqual([...sheets.keys()], ["06_エラーログ", "05_API利用管理"]);
-  const usage = sheets.get("05_API利用管理");
+  assert.deepEqual([...sheets.keys()], ["06_エラーログ", "01_API利用管理"]);
+  const usage = sheets.get("01_API利用管理");
   const headers = Array.from(usage.data[0]);
   assert.deepEqual(headers.slice(-3), ["日次上限", "最終通信日時", "状態"]);
   usage.getRange(2, 1).setValues([["2000-01-01"]]);
@@ -596,10 +590,93 @@ test("店舗・住所検索の日次予算を分け、APIごとの集計行を�
   assert.equal(properties.get("GEO_USAGE_COUNT"), "1");
   gas.recordApiUsage();
   gas.recordApiUsage();
-  const rows = sheets.get("05_API利用管理").data;
+  const rows = sheets.get("01_API利用管理").data;
   assert.equal(rows.length, 3);
   assert.deepEqual(rows[1].slice(1, 7), ["ホットペッパーグルメ", 1, 1, 0, "到達", 1]);
   assert.equal(rows[1][8], "上限到達");
   assert.deepEqual(rows[2].slice(1, 7), ["Geoapify", 1, 1, 0, "", 2]);
   assert.equal(rows[2][8], "正常");
+});
+
+/* =================================
+   管理用スプレッドシートの自動作成
+================================== */
+
+test("SPREADSHEET_ID 未設定なら setupOperations でスプレッドシートを作成し、Script Properties に反映", () => {
+  const env = loadGas({ properties: { HOTPEPPER_API_KEY: "k", GEOAPIFY_API_KEY: "k" } });
+
+  const url = env.gas.setupOperations();
+
+  assert.equal(env.createdSpreadsheets.length, 1);
+  assert.equal(env.createdSpreadsheets[0].name, "グルメマップ管理");
+
+  const id = env.properties.get("SPREADSHEET_ID");
+
+  assert.equal(id, env.createdSpreadsheets[0].id);
+  assert.equal(env.properties.has("SPREADSHEET_ID_PREVIOUS"), false);
+  assert.equal(url, `https://docs.google.com/spreadsheets/d/${id}/edit`);
+
+  // 既定の「シート1」を API利用管理 に使う（空シートを残さない）
+  assert.deepEqual([...env.sheets.keys()], ["01_API利用管理"]);
+  assert.equal(env.sheets.get("01_API利用管理").data[0][0], "集計日");
+
+  // 2回目は作成済みのスプレッドシートを使う
+  env.gas.setupOperations();
+
+  assert.equal(env.createdSpreadsheets.length, 1);
+  assert.equal(env.properties.get("SPREADSHEET_ID"), id);
+});
+
+test("設定済みの SPREADSHEET_ID が開けない場合、setupOperations で作り直し元の値を退避", () => {
+  const env = loadGas({ properties: { ...PROPS, SPREADSHEET_ID: "deleted-id" } });
+
+  env.gas.setupOperations();
+
+  assert.equal(env.createdSpreadsheets.length, 1);
+  assert.equal(env.properties.get("SPREADSHEET_ID"), env.createdSpreadsheets[0].id);
+  assert.equal(env.properties.get("SPREADSHEET_ID_PREVIOUS"), "deleted-id");
+});
+
+test("開けるスプレッドシートが設定済みなら新規作成しない", () => {
+  const env = loadGas({ properties: PROPS, sheets: {} });
+
+  env.gas.setupOperations();
+
+  assert.equal(env.createdSpreadsheets.length, 0);
+  assert.equal(env.properties.get("SPREADSHEET_ID"), "dummy");
+  assert.ok(env.sheets.has("01_API利用管理"));
+});
+
+test("recordApiUsage：シートが無ければ作成、SPREADSHEET_ID 未設定ならスプレッドシートも作成", () => {
+  const noSheet = loadGas({ properties: PROPS, sheets: {} });
+
+  noSheet.gas.recordApiUsage();
+
+  assert.equal(noSheet.sheets.get("01_API利用管理").data[0][0], "集計日");
+  assert.equal(noSheet.createdSpreadsheets.length, 0);
+
+  const noFile = loadGas({ properties: { HOTPEPPER_API_KEY: "k" } });
+
+  noFile.gas.recordApiUsage();
+
+  assert.equal(noFile.createdSpreadsheets.length, 1);
+  assert.equal(noFile.properties.get("SPREADSHEET_ID"), noFile.createdSpreadsheets[0].id);
+  assert.ok(noFile.sheets.has("01_API利用管理"));
+});
+
+test("recordApiUsage：設定済みのIDが開けない場合は作り直さない（一時障害でファイルを増やさない）", () => {
+  const env = loadGas({ properties: { ...PROPS, SPREADSHEET_ID: "unreachable-id" } });
+
+  assert.throws(() => env.gas.recordApiUsage(), /ERR_CONFIG/);
+  assert.equal(env.createdSpreadsheets.length, 0);
+  assert.equal(env.properties.get("SPREADSHEET_ID"), "unreachable-id");
+});
+
+test("公開リクエストではスプレッドシートを作成しない", () => {
+  const env = loadGas({ properties: { HOTPEPPER_API_KEY: "k", GEOAPIFY_API_KEY: "k" } });
+
+  assert.equal(JSON.parse(env.gas.doGet().text).ok, true);
+  assert.equal(post(env.gas, { action: "status" }).ok, true);
+  assert.equal(env.createdSpreadsheets.length, 0);
+  assert.equal(env.properties.has("SPREADSHEET_ID"), false);
 });

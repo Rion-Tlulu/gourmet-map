@@ -13,7 +13,9 @@
  * ▼ ファイル構成（GAS では全ファイルが同じグローバル領域を共有する）
  *   Code.gs       公開Webアプリの入口（doGet/doPost）・制限・外部API・応答
  *   Operations.gs 管理者・トリガー用（API利用集計・診断）
- *   Code.gs から Operations.gs の spreadsheet_()・writeSafeError_() を呼び出している。
+ *   Code.gs から Operations.gs の writeSafeError_() を呼び出している。
+ *   公開処理（Code.gs）は管理用スプレッドシートを読み書きしない。
+ *   スプレッドシートは「01_API利用管理」の1シートのみで、Operations.gs だけが扱う。
  *
  * ▼ 修正時の注意
  *   - 公開操作を増やす場合は ALLOWED_ACTIONS と handleRequest_ の switch の両方を変更し、
@@ -25,6 +27,8 @@
  *   HOTPEPPER_API_KEY   ホットペッパーWebサービスのAPIキー
  *   GEOAPIFY_API_KEY    GeoapifyのAPIキー
  *   SPREADSHEET_ID      管理用スプレッドシートのID
+ *                       （未設定・開けない場合は setupOperations が新規作成して自動で設定。
+ *                        公開リクエストからは作成しない）
  * ▼ Script Properties（任意・初期値）
  *   RATE_LIMIT_PER_MINUTE  全体の1分あたり受付数（120）
  *   MAX_CONCURRENT         同時処理数の上限（10）
@@ -33,11 +37,10 @@
  *   SERVICE_STOPPED        "true" で全機能を停止（停止フラグ）
  * ▼ 旧版との互換（設定済みの場合のみ有効）
  *   API_ENABLED            "false" で全機能を停止（メンテナンス）
- *   FAVORITES_ENABLED      "true" でお気に入りを有効化（シート「09_機能管理」でも可）
- *   PUBLIC_NOTICE          お知らせ本文（シート「03_お知らせ」と併用可）
+ *   FAVORITES_ENABLED      "true" でお気に入りを有効化
+ *   PUBLIC_NOTICE          お知らせ本文
  *   CACHE_ENABLED          "false" でキャッシュを無効化
  *   CACHE_SECONDS          キャッシュ秒数（1〜1800、既定1800）
- *   ADMIN_EMAIL / FRONTEND_URL / WEB_APP_URL / BACKUP_FOLDER_ID など（Operations.gs）
  */
 
 const API_VERSION = "1.0.0";
@@ -294,77 +297,10 @@ function newRequestId_() {
 }
 
 /* ========================================
-   03. 停止フラグ・機能フラグ・メンテナンス
+   03. 停止フラグ・機能フラグ
+   設定は Script Properties のみで行う。
+   管理用スプレッドシートは「01_API利用管理」の1シートだけで、公開処理からは読まない。
 ======================================== */
-
-function readFeatureFlags_() {
-  const cache = CacheService.getScriptCache();
-
-  const cached = cache.get("flags:v1");
-
-  if (cached) return JSON.parse(cached);
-
-  const flags = {};
-
-  try {
-    const sheet = spreadsheet_().getSheetByName("09_機能管理");
-
-    if (sheet && sheet.getLastRow() > 1) {
-      const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, 2).getValues();
-
-      rows.forEach(function (row) {
-        const key = String(row[0] || "").trim();
-
-        const value = parseFlag_(row[1]);
-
-        // 解釈できない値（空欄など）は既定値のまま
-        if (/^[a-z][a-zA-Z0-9_]{0,40}$/.test(key) && value !== null) {
-          flags[key] = value;
-        }
-      });
-    }
-  } catch (error) {
-    // シートを読めない場合は既定値（お気に入りは無効）
-  }
-
-  cache.put("flags:v1", JSON.stringify(flags), STATUS_CACHE_SECONDS);
-
-  return flags;
-}
-
-function readMaintenance_() {
-  try {
-    const sheet = spreadsheet_().getSheetByName("04_メンテナンス");
-
-    if (!sheet || sheet.getLastRow() < 2) return null;
-
-    const now = Date.now();
-
-    const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, 6).getValues();
-
-    for (let i = rows.length - 1; i >= 0; i--) {
-      const row = rows[i];
-
-      const start = new Date(row[1]).getTime();
-      const end = row[2] ? new Date(row[2]).getTime() : Infinity;
-      const status = String(row[4] || "");
-
-      if (status === "実施中" || (Number.isFinite(start) && start <= now && now <= end && status !== "中止")) {
-        return {
-          active: true,
-          target: String(row[3] || "全体").slice(0, 50),
-          message: String(row[5] || "現在メンテナンス中です。").slice(0, 300),
-          startAt: Number.isFinite(start) ? new Date(start).toISOString() : null,
-          endAt: Number.isFinite(end) ? new Date(end).toISOString() : null,
-        };
-      }
-    }
-  } catch (error) {
-    return null;
-  }
-
-  return null;
-}
 
 // 停止の理由（管理者向け診断用。公開応答には含めない）
 function stopReason_() {
@@ -373,27 +309,16 @@ function stopReason_() {
   // 旧版互換：明示的に無効（false 等）が設定されている場合のみ停止
   if (parseFlag_(getProperty_("API_ENABLED")) === false) return "API_ENABLED";
 
-  const flags = readFeatureFlags_();
-
-  if (flags.service === false) return "FEATURE_FLAG_SERVICE";
-
-  const maintenance = readMaintenance_();
-
-  if (maintenance && maintenance.active) return "MAINTENANCE_SHEET";
-
   return null;
 }
 
 // 停止フラグ（新：SERVICE_STOPPED=true／旧：API_ENABLED=false）
 function serviceStopped_() {
-  return (
-    parseFlag_(getProperty_("SERVICE_STOPPED")) === true ||
-    parseFlag_(getProperty_("API_ENABLED")) === false
-  );
+  return stopReason_() !== null;
 }
 
-function favoritesEnabled_(flags) {
-  return flags.favorites === true || parseFlag_(getProperty_("FAVORITES_ENABLED")) === true;
+function favoritesEnabled_() {
+  return parseFlag_(getProperty_("FAVORITES_ENABLED")) === true;
 }
 
 function ensureServiceAvailable_(action) {
@@ -401,28 +326,9 @@ function ensureServiceAvailable_(action) {
     throw new Error("ERR_MAINTENANCE");
   }
 
-  const flags = readFeatureFlags_();
-
-  if (flags.service === false) throw new Error("ERR_MAINTENANCE");
-
-  if (flags[action] === false) throw new Error("ERR_DISABLED");
-
-  if (action === "favorites" && !favoritesEnabled_(flags)) {
+  if (action === "favorites" && !favoritesEnabled_()) {
     throw new Error("ERR_DISABLED");
   }
-
-  const cache = CacheService.getScriptCache();
-
-  let maintenance = cache.get("maintenance:v1");
-
-  if (maintenance === null) {
-    maintenance = JSON.stringify(readMaintenance_());
-    cache.put("maintenance:v1", maintenance, STATUS_CACHE_SECONDS);
-  }
-
-  const parsed = JSON.parse(maintenance);
-
-  if (parsed && parsed.active) throw new Error("ERR_MAINTENANCE");
 }
 
 /* ========================================
@@ -631,7 +537,7 @@ function buildQuery_(params) {
  *
  * - 呼び出し前に日次予算を予約する（予約できなければ ERR_RATE_LIMIT。外部へは送信しない）
  * - URL にはAPIキーが含まれるため、URL・応答本文・例外の内容をログに出さない（SEC-07）
- * - 成功・失敗は 05_API利用管理 の集計とサーキットブレーカーに反映する
+ * - 成功・失敗は 01_API利用管理 の集計とサーキットブレーカーに反映する
  *
  * @param {string} service サービス名（"hotpepper" / "geoapify"。サーキットブレーカーの単位）
  * @param {string} url 呼び出すURL（APIキーを含む）
@@ -1124,49 +1030,11 @@ function geocode_(params) {
    11. 状態・お知らせ（公開用の項目のみ）
 ======================================== */
 
-function readNotices_() {
-  try {
-    const sheet = spreadsheet_().getSheetByName("03_お知らせ");
-
-    if (!sheet || sheet.getLastRow() < 2) return [];
-
-    const now = Date.now();
-
-    return sheet
-      .getRange(2, 1, sheet.getLastRow() - 1, 6)
-      .getValues()
-      .filter(function (row) {
-        const start = row[3] ? new Date(row[3]).getTime() : 0;
-        const end = row[4] ? new Date(row[4]).getTime() : Infinity;
-
-        return (row[5] === true || String(row[5]).toUpperCase() === "TRUE") && start <= now && now <= end;
-      })
-      .slice(-5)
-      .reverse()
-      .map(function (row) {
-        return {
-          id: cleanText_(row[0], 30),
-          title: cleanText_(row[1], 100),
-          body: cleanText_(row[2], 1000),
-          publishedAt: row[3] ? new Date(row[3]).toISOString() : null,
-        };
-      });
-  } catch (error) {
-    return [];
-  }
-}
-
-// シートのお知らせ＋旧版の PUBLIC_NOTICE
+// お知らせは Script Properties の PUBLIC_NOTICE のみ（最大1件）
 function publicNotices_() {
-  const notices = readNotices_();
+  const body = cleanText_(getProperty_("PUBLIC_NOTICE", ""), 500);
 
-  const legacy = cleanText_(getProperty_("PUBLIC_NOTICE", ""), 500);
-
-  if (legacy) {
-    notices.unshift({ id: "notice", title: "お知らせ", body: legacy, publishedAt: null });
-  }
-
-  return notices.slice(0, 5);
+  return body ? [{ id: "notice", title: "お知らせ", body: body, publishedAt: null }] : [];
 }
 
 function readServiceStatus_() {
@@ -1195,10 +1063,6 @@ function getStatus_() {
 
   if (cached) return JSON.parse(cached);
 
-  const flags = readFeatureFlags_();
-
-  const maintenance = readMaintenance_();
-
   const stopped = serviceStopped_();
 
   const services = readServiceStatus_();
@@ -1209,7 +1073,7 @@ function getStatus_() {
 
   let status = "online";
 
-  if (stopped || flags.service === false || (maintenance && maintenance.active)) {
+  if (stopped) {
     status = "maintenance";
   } else if (hasFailure || circuitOpen_("hotpepper") || circuitOpen_("geoapify")) {
     status = "degraded";
@@ -1225,8 +1089,9 @@ function getStatus_() {
         : status === "degraded"
           ? "一部の外部サービスで応答の遅延や失敗を確認しています。"
           : "現在メンテナンス中です。",
-    maintenance: maintenance,
-    favoritesEnabled: favoritesEnabled_(flags),
+    // 応答形式の互換のため残す（メンテナンス予定のシートは廃止）
+    maintenance: null,
+    favoritesEnabled: favoritesEnabled_(),
     services: services,
     notices: publicNotices_(),
     fetchedAt: new Date().toISOString(),
