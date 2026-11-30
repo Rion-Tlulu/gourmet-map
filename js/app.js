@@ -53,6 +53,8 @@
     manual: { icon: "keyboard", label: "緯度・経度" },
   });
 
+  const QUICK_GENRE_LIMIT = 8;
+
   const FEATURE_ICONS = Object.freeze({
     lunch: "utensils",
     card: "credit-card",
@@ -127,7 +129,6 @@
     "ERR_CONFIG",
   ]);
 
-  const GENRE_VISIBLE_COUNT = 9;
 
   /* ====================================
        01. 状態
@@ -171,7 +172,6 @@
     locationController: null,
 
     draft: null,
-    genreExpanded: false,
 
     currentShop: null,
     sharedShop: null,
@@ -1678,7 +1678,12 @@
   function distanceText(shop) {
     if (!Number.isFinite(shop.distanceM)) return "距離情報なし";
 
-    return `${Q.formatDistance(shop.distanceM)}・徒歩約${shop.walkingMinutes}分`;
+    return `${Q.formatDistance(shop.distanceM)}・徒歩約${shop.walkingMinutes}分（概算）`;
+  }
+
+  // 住所の全角英数字・記号（「２－２－１３」など）を表示用に半角へそろえる
+  function displayAddress(address) {
+    return typeof address === "string" ? address.normalize("NFKC").replace(/\s+/g, " ").trim() : "";
   }
 
   function heartButton(shop, onChange, showLabel = false) {
@@ -1731,41 +1736,54 @@
       }
     });
 
-    const details = actionButton("店舗詳細", (event) => openShop(shop, event.currentTarget), "gm-btn gm-btn-primary gm-btn-sm", "chevron-right");
+    const details = actionButton("詳細", (event) => openShop(shop, event.currentTarget), "gm-btn gm-btn-primary gm-btn-sm gm-detail-btn", "chevron-right");
     details.dataset.action = "details";
-    details.append(UI.srOnly(`：${name}`));
+    details.append(UI.srOnly(`：${name}`), details.querySelector("i"));
 
     const body = el(
       "div",
       { className: "gm-shop-body" },
-      el("h2", { className: "gm-shop-name", text: name }),
+      el("div", { className: "gm-shop-head" },
+        el("h2", { className: "gm-shop-name", text: name }),
+        heart,
+      ),
       el("div", { className: "gm-shop-tags" },
         el("span", { className: "gm-shop-genre" }, icon(genreIcon(shop.genre)), shop.genre || "ジャンル情報なし"),
         Q.classify(shop.lunch, "lunch") === "yes"
           ? el("span", { className: "gm-shop-lunch" }, icon("sun", "regular"), "ランチあり")
           : null,
-        shopLine("person-walking", "距離", distanceText(shop), "gm-shop-distance"),
       ),
-      shopLine("location-dot", "住所", shop.address, "gm-shop-address"),
       shop.catchCopy ? el("p", { className: "gm-shop-catch", text: shop.catchCopy }) : null,
+      shopLine("location-dot", "住所", displayAddress(shop.address), "gm-shop-address gm-clamp-1"),
+      shopLine("person-walking", "距離", distanceText(shop), "gm-shop-distance"),
     );
+
+    // 営業時間などはカードでは要約表示（全文は詳細モーダルとツールチップで確認できる）
+    const factItem = (iconName, label, value, lines) => {
+      const item = infoItem(iconName, label, value);
+      const valueNode = item.querySelector(".gm-info-value");
+
+      item.classList.add(lines === 2 ? "is-clamp-2" : "is-clamp-1");
+      if (value) valueNode.title = value;
+
+      return item;
+    };
     const facts = el("ul", { className: "gm-shop-facts gm-info-list" },
-      infoItem("clock", "営業時間", shop.open),
-      infoItem("calendar-xmark", "定休日", shop.close),
-      infoItem("moon", "夜の予算", shop.budget),
+      factItem("moon", "夜の予算", shop.budget, 1),
+      factItem("clock", "営業時間", Q.formatOpenHours(shop.open), 2),
+      factItem("calendar-xmark", "定休日", shop.close, 1),
     );
     const actions = el("div", { className: "gm-card-actions" },
-      details,
-      heart,
       isFavoritePage && shopUrl(shop)
         ? actionButton("共有", (event) => openShare(shop, event.currentTarget, true), "gm-btn gm-btn-soft gm-btn-sm", "share-nodes")
         : null,
+      details,
     );
     const article = el("article", {
       className: "gm-shop-card" + (state.previewShopId === shop.id && !isFavoritePage ? " is-selected" : ""),
       dataset: { shopId: shop.id },
       attrs: { "aria-label": name },
-    }, shopImage(shop, "card"), body, actions, facts);
+    }, shopImage(shop, "card"), body, el("div", { className: "gm-shop-foot" }, facts, actions));
 
     return el("li", {}, article);
   }
@@ -1816,19 +1834,25 @@
     if (filters.genreNames !== null) {
       const names = filters.genreNames;
 
-      chips.push({
-        label:
-          names.length === 0
-            ? "ジャンル未選択"
-            : names.length <= 2
-              ? names.join("・")
-              : `ジャンル${names.length}件`,
-        remove: () => (filters.genreNames = null),
-      });
+      if (names.length === 0 || names.length > 3) {
+        chips.push({
+          label: names.length === 0 ? "ジャンル未選択" : `ジャンル${names.length}件`,
+          remove: () => (filters.genreNames = null),
+        });
+      } else {
+        for (const name of names) {
+          chips.push({
+            label: name,
+            remove: () => {
+              const rest = filters.genreNames.filter((genre) => genre !== name);
+              filters.genreNames = rest.length ? rest : null;
+            },
+          });
+        }
+      }
     }
 
     for (const condition of filters.conditions) {
-      if (condition === "lunch") continue;
       chips.push({
         label: Q.CONDITIONS[condition],
         remove: () => (filters.conditions = filters.conditions.filter((key) => key !== condition)),
@@ -1868,7 +1892,7 @@
       ),
     );
 
-    list.hidden = !chips.length;
+    $("active-bar").hidden = !chips.length;
 
     const badge = $("filter-count-badge");
 
@@ -1904,16 +1928,29 @@
     $("last-updated").textContent = updatedAt ? `取得 ${updatedAt.slice(5, 16)}` : "未取得";
     $("last-updated").title = updatedAt ? `取得日時 ${updatedAt}（日本時間）` : "";
 
-    // 正常に上限まで取得できた場合は、一覧には表示件数だけを出す。
-    $("acquisition-status").textContent = !state.result || (state.result.complete && state.result.limited)
-      ? ""
-      : !state.result.complete
-        ? `部分取得：${state.result.received} / ${Math.min(state.result.total ?? C.MAX_SHOPS, C.MAX_SHOPS)}件（API総件数 ${state.result.total ?? "不明"}件）`
-        : `取得：${state.result.received}件（API総件数 ${state.result.total}件・3km以内 ${state.shops.length}件）`;
+    // 取得状況：上限到達（正常）と部分取得（ERR_PARTIAL）を区別して表示する
+    const status = $("acquisition-status");
+    const limitReached = Boolean(state.result?.complete && state.result.limited);
 
-    $("acquisition-status").classList.toggle("gm-notice", state.result?.complete === false);
+    if (!state.result) {
+      status.replaceChildren();
+    } else if (limitReached) {
+      status.replaceChildren(
+        icon("triangle-exclamation"),
+        `取得上限${C.MAX_SHOPS}件に到達（総${state.result.total}件）`,
+      );
+    } else if (!state.result.complete) {
+      status.textContent = `部分取得：${state.result.received} / ${Math.min(state.result.total ?? C.MAX_SHOPS, C.MAX_SHOPS)}件（API総件数 ${state.result.total ?? "不明"}件）`;
+    } else {
+      status.textContent = `取得：${state.result.received}件（API総件数 ${state.result.total}件）`;
+    }
+
+    status.title = limitReached
+      ? `取得：${state.result.received}件（API総件数 ${state.result.total}件・上限${C.MAX_SHOPS}件に到達）。近い順の${C.MAX_SHOPS}件から絞り込みます。`
+      : "";
+    status.classList.toggle("gm-notice", state.result?.complete === false);
+    status.classList.toggle("gm-limit-pill", limitReached);
     renderActiveChips();
-    $("active-chips").hidden = !$("active-chips").childElementCount;
 
     renderResultsState(current, visible);
 
@@ -2095,12 +2132,12 @@
     $("shop-catch").hidden = !shop.catchCopy;
 
     $("shop-info").replaceChildren(
-      infoItem("location-dot", "住所", shop.address),
+      infoItem("location-dot", "住所", displayAddress(shop.address)),
       infoItem("person-walking", "距離", distanceText(shop)),
       infoItem("moon", "夜の予算", shop.budget),
     );
     $("shop-basic").replaceChildren(
-      infoItem("clock", "営業時間", shop.open),
+      infoItem("clock", "営業時間", Q.formatOpenHours(shop.open)),
       infoItem("calendar-xmark", "定休日", shop.close),
       infoItem("train-subway", "最寄り駅", shop.stationName),
       infoItem("person-walking", "交通アクセス", shop.access),
@@ -2404,27 +2441,66 @@
     return "utensils";
   }
 
+  // ジャンルの並び順：取得した店舗の多い順（条件を変えても並びが入れ替わらないよう、取得結果全体で数える）
+  function orderedGenres(extra = []) {
+    const total = new Map();
+
+    for (const shop of state.shops) {
+      if (shop.genre) total.set(shop.genre, (total.get(shop.genre) || 0) + 1);
+    }
+
+    for (const name of extra) if (!total.has(name)) total.set(name, 0);
+
+    return [...total.keys()].sort((a, b) =>
+      (total.get(b) - total.get(a)) || (/その他/.test(a) - /その他/.test(b)) || a.localeCompare(b, "ja"));
+  }
+
+  function countBadge(count) {
+    return el("span", { className: "gm-count" }, String(count), el("span", { className: "visually-hidden", text: "件" }));
+  }
+
   function renderQuickGenres() {
     const root = $("quick-genres");
     const focused = root.contains(document.activeElement) ? document.activeElement.dataset.genre : null;
     const all = state.filters.genreNames === null;
     const selected = state.filters.genreNames || [];
-    const priority = ["和食", "洋食", "カレー", "ラーメン", "カフェ", "その他"];
-    const available = new Set([...availableGenres(), ...selected]);
-    const featured = priority.filter((genre) => available.delete(genre));
-    const genres = [null, ...featured, ...available];
+    const counts = Q.genreCounts(state.shops, state.filters, favoriteIds());
+    const totalCount = [...counts.values()].reduce((sum, value) => sum + value, 0);
+    // 一覧の上には件数の多いジャンルを最大8件（選択中は必ず表示）。残りは絞り込み画面で選ぶ
+    const ordered = orderedGenres(selected);
+    const shown = ordered.filter((genre, index) => index < QUICK_GENRE_LIMIT || selected.includes(genre));
+    const hiddenCount = ordered.length - shown.length;
+    const genres = [null, ...shown];
+
+    const more = $("quick-genres-more");
+
+    more.hidden = hiddenCount <= 0;
+    more.setAttribute("aria-label", `ほかの${hiddenCount}ジャンルを絞り込み画面で選ぶ`);
+    more.replaceChildren(
+      el("span", { className: "gm-more-long", text: `他${hiddenCount}ジャンル` }),
+      el("span", { className: "gm-more-short", text: `+${hiddenCount}` }),
+      icon("chevron-right"),
+    );
+
     root.replaceChildren(...genres.map((genre) => {
       const active = genre === null ? all : selected.includes(genre);
+      const count = genre === null ? totalCount : counts.get(genre) || 0;
+
       return el("button", {
-        className: "gm-genre-tile",
+        className: "gm-genre-tile" + (count === 0 && !active && state.result ? " is-empty" : ""),
         dataset: { genre: genre || "" },
         attrs: { type: "button", "aria-pressed": String(active) },
         on: { click: () => run(() => {
-          state.filters.genreNames = genre === null ? null
-            : active ? selected.filter((name) => name !== genre) : [...selected, genre];
+          if (genre === null) {
+            state.filters.genreNames = null;
+          } else {
+            const next = active ? selected.filter((name) => name !== genre) : [...selected, genre];
+            // すべて外した場合は「すべて」に戻す（0件表示にしない）
+            state.filters.genreNames = next.length ? next : null;
+          }
           applyFilters();
         }) },
-      }, icon(genre === null ? "circle-check" : genreIcon(genre)), el("span", { text: genre || "すべて" }));
+      }, icon(genre === null ? "border-all" : genreIcon(genre)), el("span", { text: genre || "すべて" }), state.result ? countBadge(count) : null);
     }));
     if (focused !== null) [...root.children].find((button) => button.dataset.genre === focused)?.focus();
   }
@@ -2434,51 +2510,58 @@
     $("filter-scope").replaceChildren(icon("circle-info"),
       state.result ? `取得済み${state.shops.length}件から絞り込み` : "店舗情報を取得すると条件を適用できます",
     );
-    $("filter-result-count").textContent = state.result
-      ? `該当${Q.filter(state.shops, state.draft, favoriteIds()).length}件`
-      : "";
+
+    const count = state.result ? Q.filter(state.shops, state.draft, favoriteIds()).length : null;
+
+    $("filter-result-count").textContent = count === null ? "" : `${count}件`;
+    $("filter-apply-label").textContent = count === null ? "条件を適用" : `${count}件を表示`;
+
+    updateOptionCounts();
+  }
+
+  // 候補ごとの件数を更新する（入力欄は作り直さず、フォーカスを保つ）
+  function updateOptionCounts() {
+    const ready = Boolean(state.result);
+    const genreCounts = Q.genreCounts(state.shops, state.draft, favoriteIds());
+    const conditionCounts = Q.conditionCounts(state.shops, state.draft, favoriteIds());
+
+    $("genre-options").querySelectorAll("label").forEach((label) => {
+      const count = genreCounts.get(label.querySelector("input").value) || 0;
+      label.querySelector(".gm-opt-count").replaceChildren(ready ? countBadge(count) : "");
+      label.classList.toggle("is-empty", ready && count === 0);
+    });
+
+    $("condition-options").querySelectorAll("label").forEach((label) => {
+      const input = label.querySelector("input");
+      const count = conditionCounts.get(input.value) || 0;
+      label.querySelector(".gm-opt-count").replaceChildren(ready ? countBadge(count) : "");
+      label.classList.toggle("is-empty", ready && count === 0 && !input.checked);
+    });
   }
 
   function renderGenreOptions() {
-    const genres = availableGenres();
     const saved = state.draft.genreNames || [];
-    const choices = [...new Set([...genres, ...saved])];
-    const container = $("genre-options");
+    const genres = availableGenres();
 
-    container.replaceChildren(
-      ...choices.map((name, index) => {
+    $("genre-options").replaceChildren(
+      ...orderedGenres(saved).map((name) => {
         const missing = !genres.includes(name);
-
-        const checked = state.draft.genreNames === null || saved.includes(name);
 
         return el(
           "label",
-          {
-            className:
-              "gm-toggle-chip" +
-              (index >= GENRE_VISIBLE_COUNT && !state.genreExpanded ? " gm-genre-extra" : ""),
-            attrs: { hidden: index >= GENRE_VISIBLE_COUNT && !state.genreExpanded },
-          },
+          { className: "gm-toggle-chip" },
           el("input", {
-            attrs: { type: "checkbox", value: name, checked },
+            attrs: { type: "checkbox", value: name, checked: state.draft.genreNames === null || saved.includes(name) },
           }),
-          el("span", {}, name, missing ? el("small", { text: "（現在の結果になし）" }) : null),
+          el("span", { className: "gm-opt-name" }, name, missing ? el("small", { text: "（現在の結果になし）" }) : null),
+          el("span", { className: "gm-opt-count" }),
         );
       }),
     );
 
-    container.querySelectorAll("input").forEach((input) => {
+    $("genre-options").querySelectorAll("input").forEach((input) => {
       input.checked = state.draft.genreNames === null || saved.includes(input.value);
     });
-
-    const more = $("genre-more");
-
-    more.hidden = choices.length <= GENRE_VISIBLE_COUNT;
-    more.setAttribute("aria-expanded", String(state.genreExpanded));
-    more.replaceChildren(
-      state.genreExpanded ? "閉じる" : `もっと見る（${choices.length - GENRE_VISIBLE_COUNT}件）`,
-      icon(state.genreExpanded ? "chevron-up" : "chevron-down", "solid", "tw-ml-1"),
-    );
 
     updateGenreNote();
   }
@@ -2497,7 +2580,7 @@
     }
 
     if (Array.isArray(state.draft.genreNames) && !state.draft.genreNames.length) {
-      notes.push("ジャンルが未選択のため、検索結果は0件になります。");
+      notes.push("ジャンルが1つも選ばれていないため0件になります。「すべて選択」で元に戻せます。");
     }
 
     $("genre-note").textContent = notes.join(" ");
@@ -2518,7 +2601,8 @@
             },
           }),
           icon(FEATURE_ICONS[key], "solid", "gm-check-icon"),
-          el("span", { text: label }),
+          el("span", { className: "gm-opt-name", text: label }),
+          el("span", { className: "gm-opt-count" }),
         ),
       ),
     );
@@ -2526,7 +2610,8 @@
 
   function renderFilterControls() {
     $("filter-keyword").value = state.draft.keyword;
-    $("filter-sort").value = state.draft.sort;
+    const sortRadio = document.querySelector(`[name="filter-sort"][value="${state.draft.sort}"]`);
+    if (sortRadio) sortRadio.checked = true;
     const radio = document.querySelector(`[name="filter-radius"][value="${state.draft.radiusM}"]`);
     if (radio) radio.checked = true;
 
@@ -2538,11 +2623,19 @@
     updateFilterCount();
   }
 
-  function openFilters(trigger) {
+  function openFilters(trigger, section = null) {
     state.draft = cloneFilters(state.filters);
-    state.genreExpanded = false;
 
     renderFilterControls();
+
+    // 「他◯ジャンル」から開いた場合はジャンル欄を表示する。
+    // 動きを抑える設定では表示完了が同期で通知されるため、表示より先に登録する。
+    if (section === "genre") {
+      $("filter-sheet").addEventListener("shown.bs.offcanvas", () => {
+        $("genre-section").scrollIntoView({ block: "start" });
+        $("genre-options").querySelector("input")?.focus({ preventScroll: true });
+      }, { once: true });
+    }
 
     UI.showOffcanvas("filter-sheet", { trigger: trigger || $("open-filter") });
   }
@@ -3336,6 +3429,11 @@
     $("favorite-sort").addEventListener("change", () => renderFavorites());
 
     $("quick-save-preset").addEventListener("click", () => run(() => savePreset()));
+    $("quick-genres-more").addEventListener("click", (event) => run(() => openFilters(event.currentTarget, "genre")));
+    $("clear-all-filters").addEventListener("click", () => run(() => {
+      resetFiltersAndApply();
+      $("keyword").focus();
+    }));
 
     $("restaurant-list").addEventListener("click", onCardClick);
     $("favorite-list").addEventListener("click", onCardClick);
@@ -3353,7 +3451,7 @@
 
     $("filter-form").addEventListener("change", (event) => {
       if (event.target.name === "filter-radius") state.draft.radiusM = Number(event.target.value);
-      if (event.target.id === "filter-sort") state.draft.sort = event.target.value;
+      if (event.target.name === "filter-sort") state.draft.sort = event.target.value;
       updateFilterCount();
     });
 
@@ -3361,16 +3459,6 @@
       readGenreSelection();
       updateGenreNote();
       updateFilterCount();
-    });
-
-    $("genre-more").addEventListener("click", () => {
-      state.genreExpanded = !state.genreExpanded;
-
-      renderGenreOptions();
-
-      if (state.genreExpanded) {
-        $("genre-options").querySelectorAll("input")[GENRE_VISIBLE_COUNT]?.focus();
-      }
     });
 
     $("select-all-genres").addEventListener("click", () => {

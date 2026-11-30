@@ -186,28 +186,68 @@ function loadGas(mocks = {}) {
     }),
   };
 
-  const sheets = mocks.sheets
-    ? new Map(Object.entries(mocks.sheets).map(([name, rows]) => [name, createSheet(rows)]))
-    : null;
+  // 名前付きのシート（setName で sheets の登録名も変わる）
+  const namedSheet = (name, rows) => {
+    const sheet = createSheet(rows);
+    let current = name;
+
+    sheet.getName = () => current;
+    sheet.setName = (next) => {
+      sheets.delete(current);
+      current = next;
+      sheets.set(next, sheet);
+      return sheet;
+    };
+
+    return sheet;
+  };
+
+  // let：create で新しいスプレッドシートを作成すると差し替わる
+  let sheets = null;
+
+  if (mocks.sheets) {
+    sheets = new Map();
+    for (const [name, rows] of Object.entries(mocks.sheets)) sheets.set(name, namedSheet(name, rows));
+  }
 
   const spreadsheetOpens = [];
+  const createdSpreadsheets = [];
   const warnings = [];
+  const logs = [];
+
+  const spreadsheet = (id) => ({
+    getId: () => id,
+    getUrl: () => `https://docs.google.com/spreadsheets/d/${id}/edit`,
+    getSheets: () => [...sheets.values()],
+    getSheetByName: (name) => sheets.get(name) || null,
+    insertSheet: (name) => {
+      const sheet = namedSheet(name);
+      sheets.set(name, sheet);
+      return sheet;
+    },
+    setSpreadsheetTimeZone: () => undefined,
+  });
 
   const SpreadsheetApp = {
+    // mocks.sheets があれば任意のIDで開ける。無ければ create で作成したIDのみ開ける
     openById: (id) => {
       spreadsheetOpens.push(id);
 
-      if (!sheets) throw new Error("ERR_CONFIG");
+      if (!sheets || (!mocks.sheets && !createdSpreadsheets.some((entry) => entry.id === id))) {
+        throw new Error("ERR_CONFIG");
+      }
 
-      return {
-        getSheetByName: (name) => sheets.get(name) || null,
-        insertSheet: (name) => {
-          const sheet = createSheet();
-          sheets.set(name, sheet);
-          return sheet;
-        },
-        setSpreadsheetTimeZone: () => undefined,
-      };
+      return spreadsheet(id);
+    },
+    create: (name) => {
+      const id = `1Created${createdSpreadsheets.length + 1}`.padEnd(44, "x");
+
+      createdSpreadsheets.push({ id, name });
+
+      sheets = new Map();
+      sheets.set("シート1", namedSheet("シート1"));
+
+      return spreadsheet(id);
     },
     flush: () => undefined,
   };
@@ -220,7 +260,7 @@ function loadGas(mocks = {}) {
     Utilities,
     ContentService,
     SpreadsheetApp,
-    console: { warn: (message) => warnings.push(message), log() {} },
+    console: { warn: (message) => warnings.push(message), log: (message) => logs.push(message) },
   });
 
   for (const name of ["Code.gs", "Operations.gs"]) {
@@ -229,7 +269,21 @@ function loadGas(mocks = {}) {
     vm.runInContext(fs.readFileSync(file, "utf8"), context, { filename: file });
   }
 
-  return { gas: context, properties, cache, fetched, sheets, spreadsheetOpens, propertyReads, warnings };
+  return {
+    gas: context,
+    properties,
+    cache,
+    fetched,
+    // create で差し替わるため、常に現在のシート一覧を返す
+    get sheets() {
+      return sheets;
+    },
+    spreadsheetOpens,
+    createdSpreadsheets,
+    propertyReads,
+    warnings,
+    logs,
+  };
 }
 
 module.exports = { loadApp, loadGas, createLocalStorage, createSheet };
