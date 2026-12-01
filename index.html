@@ -6,9 +6,59 @@
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <meta
       name="description"
-      content="登録した地点から半径3km以内のお店を探せる、ログイン不要のグルメマップ。"
+      content="よく行く駅・自宅・職場などを登録して、半径3km以内の飲食店をジャンルや設備条件で絞り込み、地図で確認できる無料のグルメ検索Webアプリ。ログイン不要で、地点や設定は端末内に保存します。"
     />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <meta name="author" content="Rion-Tlulu" />
+    <meta name="application-name" content="グルメマップ" />
+    <meta name="apple-mobile-web-app-title" content="グルメマップ" />
+    <meta name="format-detection" content="telephone=no" />
     <meta name="theme-color" content="#9d381a" />
+    <link rel="canonical" href="https://rion-tlulu.github.io/gourmet-map/" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+
+    <!-- OGP・SNS共有（画像URLは絶対パスが必要） -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="グルメマップ" />
+    <meta property="og:locale" content="ja_JP" />
+    <meta property="og:url" content="https://rion-tlulu.github.io/gourmet-map/" />
+    <meta property="og:title" content="グルメマップ｜登録した地点の近くのお店をかんたん検索" />
+    <meta
+      property="og:description"
+      content="駅・自宅・職場などを登録して、半径3km以内のお店をジャンルや条件で絞り込み、地図で確認。ログイン不要のグルメ検索Webアプリ。"
+    />
+    <meta property="og:image" content="https://rion-tlulu.github.io/gourmet-map/assets/images/ogp.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="グルメマップ：登録した地点の近くのお店を、かんたんに探せる。" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="グルメマップ｜登録した地点の近くのお店をかんたん検索" />
+    <meta
+      name="twitter:description"
+      content="駅・自宅・職場などを登録して、半径3km以内のお店をジャンルや条件で絞り込み、地図で確認。ログイン不要のグルメ検索Webアプリ。"
+    />
+    <meta name="twitter:image" content="https://rion-tlulu.github.io/gourmet-map/assets/images/ogp.png" />
+    <meta name="twitter:image:alt" content="グルメマップ：登録した地点の近くのお店を、かんたんに探せる。" />
+
+    <!-- 構造化データ（実行されないデータブロックのため CSP の script-src の対象外） -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "グルメマップ",
+        "alternateName": "Gourmet Map",
+        "url": "https://rion-tlulu.github.io/gourmet-map/",
+        "image": "https://rion-tlulu.github.io/gourmet-map/assets/images/ogp.png",
+        "description": "よく行く駅・自宅・職場などを登録して、半径3km以内の飲食店をジャンルや設備条件で絞り込み、地図で確認できるグルメ検索Webアプリ。",
+        "applicationCategory": "TravelApplication",
+        "operatingSystem": "Web",
+        "inLanguage": "ja",
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "JPY" },
+        "author": { "@type": "Person", "name": "Rion-Tlulu" }
+      }
+    </script>
 
     <!--
       GitHub Pages では任意のHTTPヘッダーを設定できないため meta でCSPを指定（SEC-04）。
@@ -33,7 +83,7 @@
       "
     />
 
-    <title>グルメマップ | Gourmet Map</title>
+    <title>グルメマップ | 登録した地点の近くのお店をかんたん検索</title>
 
     <link rel="icon" href="./assets/images/favicon-32.png" type="image/png" sizes="32x32" />
     <link rel="icon" href="./assets/images/favicon-192.png" type="image/png" sizes="192x192" />
@@ -222,24 +272,27 @@
                 <option value="2000">2km以内</option><option value="2500">2.5km以内</option><option value="3000">3km以内</option>
               </select>
             </label>
+            <button type="button" id="open-genre-filter" class="gm-btn gm-btn-outline gm-search-genre" aria-controls="filter-sheet" aria-haspopup="dialog">
+              <i class="fa-solid fa-utensils" aria-hidden="true"></i><span>ジャンル</span><i class="fa-solid fa-chevron-down gm-btn-caret" aria-hidden="true"></i>
+            </button>
+            <button type="button" id="open-filter" class="gm-btn gm-btn-outline" aria-controls="filter-sheet" aria-haspopup="dialog">
+              <i class="fa-solid fa-sliders" aria-hidden="true"></i><span>詳細条件</span><span id="filter-count-badge" class="gm-badge" hidden></span><i class="fa-solid fa-chevron-down gm-btn-caret" aria-hidden="true"></i>
+            </button>
             <label class="gm-select-wrap gm-search-sort">
               <i class="fa-solid fa-arrow-down-wide-short" aria-hidden="true"></i><span class="visually-hidden">並び替え</span>
               <select id="sort" class="gm-input">
-                <option value="distanceAsc">近い順</option><option value="distanceDesc">遠い順</option>
-                <option value="nameAsc">店名 あ→ん</option><option value="nameDesc">店名 ん→あ</option>
+                <option value="distanceAsc">距離が近い順</option><option value="distanceDesc">距離が遠い順</option>
+                <option value="nameAsc">店名順（あ→ん）</option><option value="nameDesc">店名順（ん→あ）</option>
               </select>
             </label>
-            <button type="button" id="open-filter" class="gm-btn gm-btn-outline" aria-controls="filter-sheet">
-              <i class="fa-solid fa-sliders" aria-hidden="true"></i><span>絞り込み</span><span id="filter-count-badge" class="gm-badge" hidden></span>
-            </button>
           </div>
 
           <div class="gm-quick-strip">
+            <span class="gm-genre-heading" aria-hidden="true">ジャンル<br />から探す</span>
             <button type="button" id="quick-lunch" class="gm-quick-chip" aria-pressed="false">
-              <i class="fa-regular fa-sun" aria-hidden="true"></i>ランチあり
+              <i class="fa-regular fa-sun" aria-hidden="true"></i><span>ランチあり</span>
             </button>
             <span class="gm-quick-divider" aria-hidden="true"></span>
-            <span class="gm-genre-heading" aria-hidden="true">ジャンル</span>
             <div id="quick-genres" class="gm-genre-choices" role="group" aria-label="ジャンルで絞り込み（複数選択可）"></div>
             <button type="button" id="quick-genres-more" class="gm-genre-tile gm-genre-more" aria-haspopup="dialog" aria-controls="filter-sheet" hidden></button>
           </div>
@@ -274,11 +327,13 @@
           </div>
 
           <div id="map-panel" hidden>
-            <div id="map-toolbar" class="gm-map-toolbar" role="group" aria-label="地図の操作">
-              <span id="search-map-radius" class="gm-map-radius"></span>
-            </div>
             <div class="gm-map-wrap">
-              <div id="restaurant-map" class="gm-map"></div>
+              <div class="gm-map-stage">
+                <div id="map-toolbar" class="gm-map-toolbar" role="group" aria-label="地図の操作">
+                  <span id="search-map-radius" class="gm-map-radius"></span>
+                </div>
+                <div id="restaurant-map" class="gm-map"></div>
+              </div>
               <!-- マーカー選択時の店舗プレビュー（デザイン③） -->
               <div id="map-preview" class="gm-map-preview" role="region" aria-label="選択中の店舗" hidden></div>
             </div>
@@ -364,7 +419,13 @@
                 <button type="submit" id="save-preset-inline" class="gm-btn gm-btn-primary"><i class="fa-regular fa-floppy-disk" aria-hidden="true"></i> 保存</button>
               </div>
             </form>
-            <p class="gm-notice gm-storage-note"><i class="fa-solid fa-circle-info" aria-hidden="true"></i>地点ごとに前回の条件を復元します</p>
+            <div class="gm-notice gm-storage-note gm-check-note">
+              <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+              <ul>
+                <li><i class="fa-solid fa-check" aria-hidden="true"></i>地点ごとに前回の条件を復元</li>
+                <li><i class="fa-solid fa-check" aria-hidden="true"></i>端末内に保存</li>
+              </ul>
+            </div>
           </div>
         </div>
       </section>
@@ -390,14 +451,14 @@
                 <h2 id="appearance-title" class="gm-card-title"><i class="fa-solid fa-desktop" aria-hidden="true"></i> 表示・アクセシビリティ</h2>
 
                 <fieldset class="gm-setting-row">
-                  <legend class="gm-setting-label">テーマ</legend>
+                  <legend class="gm-setting-label">外観</legend>
                   <div class="gm-segment">
                     <input type="radio" class="btn-check" name="theme" id="theme-light" value="light" />
-                    <label for="theme-light">ライト</label>
+                    <label for="theme-light"><i class="fa-regular fa-sun" aria-hidden="true"></i>ライト</label>
                     <input type="radio" class="btn-check" name="theme" id="theme-dark" value="dark" />
-                    <label for="theme-dark">ダーク</label>
+                    <label for="theme-dark"><i class="fa-regular fa-moon" aria-hidden="true"></i>ダーク</label>
                     <input type="radio" class="btn-check" name="theme" id="theme-system" value="system" />
-                    <label for="theme-system">システム</label>
+                    <label for="theme-system"><i class="fa-solid fa-desktop" aria-hidden="true"></i>システム連動</label>
                   </div>
                 </fieldset>
 
@@ -405,17 +466,17 @@
                   <legend class="gm-setting-label">文字サイズ</legend>
                   <div class="gm-segment">
                     <input type="radio" class="btn-check" name="font-size" id="font-normal" value="normal" />
-                    <label for="font-normal"><span class="tw-text-sm" aria-hidden="true">A</span>標準</label>
+                    <label for="font-normal"><span class="gm-font-sample tw-text-sm" aria-hidden="true">あ</span>標準</label>
                     <input type="radio" class="btn-check" name="font-size" id="font-large" value="large" />
-                    <label for="font-large"><span class="tw-text-base" aria-hidden="true">A</span>大</label>
+                    <label for="font-large"><span class="gm-font-sample tw-text-base" aria-hidden="true">あ</span>大</label>
                     <input type="radio" class="btn-check" name="font-size" id="font-extra-large" value="extra-large" />
-                    <label for="font-extra-large"><span class="tw-text-lg" aria-hidden="true">A</span>特大</label>
+                    <label for="font-extra-large"><span class="gm-font-sample tw-text-lg" aria-hidden="true">あ</span>特大</label>
                   </div>
                 </fieldset>
 
                 <div class="gm-setting-row gm-switch-row form-check form-switch">
                   <label class="form-check-label" for="high-contrast">
-                    <span class="gm-setting-label">高コントラスト</span>
+                    <span class="gm-setting-label">ハイコントラスト</span>
                     <span class="gm-help tw-block tw-m-0">文字やボタンのコントラストを強くします</span>
                   </label>
                   <input class="form-check-input" type="checkbox" role="switch" id="high-contrast" />
@@ -850,16 +911,18 @@
                 <ul id="shop-genres" class="gm-chip-row" aria-label="ジャンル"></ul>
                 <p id="shop-catch"></p>
                 <ul id="shop-info" class="gm-info-list" aria-label="店舗の概要"></ul>
-                <section class="gm-detail-box">
-                  <h3><i class="fa-regular fa-clock" aria-hidden="true"></i> 基本情報</h3>
-                  <ul id="shop-basic" class="gm-info-list"></ul>
-                </section>
               </div>
             </div>
-            <section class="gm-detail-box">
-              <h3><i class="fa-solid fa-utensils" aria-hidden="true"></i> 設備・サービス</h3>
-              <ul id="shop-features" class="gm-feature-grid"></ul>
-            </section>
+            <div class="gm-shop-detail-grid">
+              <section class="gm-detail-box">
+                <h3><i class="fa-solid fa-circle-info" aria-hidden="true"></i> 基本情報</h3>
+                <ul id="shop-basic" class="gm-info-list"></ul>
+              </section>
+              <section class="gm-detail-box">
+                <h3><i class="fa-solid fa-utensils" aria-hidden="true"></i> 設備・サービス</h3>
+                <ul id="shop-features" class="gm-feature-grid"></ul>
+              </section>
+            </div>
             <details class="gm-detail-box">
               <summary id="shop-details-title">その他の掲載情報</summary>
               <table id="shop-details" class="gm-detail-table" aria-labelledby="shop-details-title"></table>
@@ -903,8 +966,8 @@
 
       <div class="offcanvas-header">
         <h2 class="offcanvas-title gm-card-title tw-m-0" id="filter-title"><i class="fa-solid fa-filter" aria-hidden="true"></i> 絞り込み条件</h2>
-        <button type="button" class="gm-icon-btn tw-ml-auto" data-bs-dismiss="offcanvas" aria-label="絞り込みを閉じる">
-          <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+        <button type="button" class="gm-btn gm-btn-outline gm-btn-sm gm-close-btn tw-ml-auto" data-bs-dismiss="offcanvas" aria-label="絞り込みを閉じる">
+          <i class="fa-solid fa-xmark" aria-hidden="true"></i><span aria-hidden="true">閉じる</span>
         </button>
       </div>
 
@@ -932,11 +995,11 @@
           <fieldset class="gm-filter-section" id="genre-section">
             <legend class="gm-filter-title"><i class="fa-solid fa-utensils" aria-hidden="true"></i>ジャンル</legend>
             <div class="gm-filter-subhead">
-              <p class="gm-filter-hint">いずれかに当てはまるお店を表示（複数選択可）</p>
               <div class="gm-filter-genre-tools">
-                <button type="button" id="select-all-genres" class="gm-text-btn">すべて選択</button>
-                <button type="button" id="clear-genres" class="gm-text-btn">すべて解除</button>
+                <button type="button" id="select-all-genres" class="gm-btn gm-btn-outline gm-btn-xs">全選択</button>
+                <button type="button" id="clear-genres" class="gm-btn gm-btn-outline gm-btn-xs">全解除</button>
               </div>
+              <p class="gm-filter-rule"><i class="fa-solid fa-circle-info" aria-hidden="true"></i>ジャンルは OR 条件<span class="gm-filter-rule-sub">（いずれかに当てはまるお店を表示）</span></p>
             </div>
             <div id="genre-options" class="gm-toggle-chips"></div>
             <p id="genre-note" class="gm-filter-warning" role="status"></p>
@@ -944,7 +1007,10 @@
 
           <fieldset class="gm-filter-section">
             <legend class="gm-filter-title"><i class="fa-solid fa-store" aria-hidden="true"></i>設備・サービス</legend>
-            <p class="gm-filter-hint">選んだ条件をすべて満たすお店を表示。数字は条件を加えたときの件数です。</p>
+            <div class="gm-filter-subhead">
+              <p class="gm-filter-rule"><i class="fa-solid fa-circle-info" aria-hidden="true"></i>詳細条件はすべて一致（AND）</p>
+              <p class="gm-filter-hint">数字は条件を加えたときの件数です</p>
+            </div>
             <div id="condition-options" class="gm-check-grid"></div>
             <div class="gm-switch-row form-check form-switch tw-m-0">
               <label class="form-check-label" for="favorite-only">
