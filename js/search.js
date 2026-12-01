@@ -465,7 +465,8 @@
     );
   }
 
-  function describeFilters(filters) {
+  // 条件を表示用の短い文字列の配列で返す（距離・ジャンル・店名・設備・お気に入りの順）
+  function filterParts(filters) {
     const descriptions = [`${formatDistance(filters.radiusM)}以内`];
 
     if (filters.genreNames === null) {
@@ -490,7 +491,11 @@
       descriptions.push("お気に入りのみ");
     }
 
-    return descriptions.join(" / ");
+    return descriptions;
+  }
+
+  function describeFilters(filters) {
+    return filterParts(filters).join(" / ");
   }
 
   /* ====================================
@@ -562,6 +567,7 @@
     isDefaultFilters,
     countActiveFilters,
     describeFilters,
+    filterParts,
     fetchFavorites,
   });
 })(window.GourmetMap);

@@ -29,6 +29,8 @@
     ==================================== */
 
   // 画面ID（SCR）とページ名
+  const HOME_TITLE = document.title;
+
   const PAGES = Object.freeze({
     results: "検索結果",
     favorites: "お気に入り",
@@ -560,9 +562,10 @@
     document.querySelectorAll(".gm-page").forEach((section) => {
       section.hidden = section.id !== `page-${page}`;
     });
-    if (changed) $("main-content").scrollTop = 0;
+    if (changed) scrollPageTop();
 
-    document.title = `${PAGES[page]} | グルメマップ`;
+    // 店舗検索（トップ）は検索エンジン・共有向けの題名を保つ
+    document.title = page === "results" ? HOME_TITLE : `${PAGES[page]} | グルメマップ`;
 
     updateNav();
 
@@ -859,7 +862,7 @@
       state.refreshPaused = false;
       state.filters = current ? S.getFilters(current.id) : S.defaultFilters();
       state.visibleCount = C.DISPLAY_COUNT;
-      $("list-scroll").scrollTop = 0;
+      resetListScroll();
 
       updateRefreshButtons();
     }
@@ -1665,6 +1668,20 @@
        11. 店舗カード（C項目）
     ==================================== */
 
+  // スマートフォン・タブレットは画面全体、PCは各領域の中でスクロールする（CSSで切替）
+  function scrollPageTop() {
+    $("main-content").scrollTop = 0;
+    window.scrollTo(0, 0);
+  }
+
+  function resetListScroll() {
+    $("list-scroll").scrollTop = 0;
+
+    // 画面全体をスクロールしている場合、一覧の先頭が画面より上にあれば先頭まで戻す
+    const top = $("list-panel").getBoundingClientRect().top;
+    if (top < 0) window.scrollBy(0, top - 8);
+  }
+
   function shopLine(iconName, label, value, className = "") {
     return el(
       "p",
@@ -1903,7 +1920,7 @@
 
     $("open-filter").setAttribute(
       "aria-label",
-      count ? `絞り込み（${count}件の条件を適用中）` : "絞り込み",
+      count ? `詳細条件（${count}件の条件を適用中）` : "詳細条件",
     );
   }
 
@@ -1925,31 +1942,23 @@
     renderQuickGenres();
 
     const updatedAt = state.result ? formatDate(state.result.fetchedAt) : "";
-    $("last-updated").textContent = updatedAt ? `取得 ${updatedAt.slice(5, 16)}` : "未取得";
+    $("last-updated").textContent = updatedAt ? `取得日時 ${updatedAt.slice(5, 16)}` : "未取得";
     $("last-updated").title = updatedAt ? `取得日時 ${updatedAt}（日本時間）` : "";
 
-    // 取得状況：上限到達（正常）と部分取得（ERR_PARTIAL）を区別して表示する
+    // 取得状況：上限到達（正常）は表示しない。部分取得（ERR_PARTIAL）のみ件数を案内する
     const status = $("acquisition-status");
     const limitReached = Boolean(state.result?.complete && state.result.limited);
 
-    if (!state.result) {
+    if (!state.result || limitReached) {
       status.replaceChildren();
-    } else if (limitReached) {
-      status.replaceChildren(
-        icon("triangle-exclamation"),
-        `取得上限${C.MAX_SHOPS}件に到達（総${state.result.total}件）`,
-      );
     } else if (!state.result.complete) {
       status.textContent = `部分取得：${state.result.received} / ${Math.min(state.result.total ?? C.MAX_SHOPS, C.MAX_SHOPS)}件（API総件数 ${state.result.total ?? "不明"}件）`;
     } else {
       status.textContent = `取得：${state.result.received}件（API総件数 ${state.result.total}件）`;
     }
 
-    status.title = limitReached
-      ? `取得：${state.result.received}件（API総件数 ${state.result.total}件・上限${C.MAX_SHOPS}件に到達）。近い順の${C.MAX_SHOPS}件から絞り込みます。`
-      : "";
+    status.title = "";
     status.classList.toggle("gm-notice", state.result?.complete === false);
-    status.classList.toggle("gm-limit-pill", limitReached);
     renderActiveChips();
 
     renderResultsState(current, visible);
@@ -2403,7 +2412,7 @@
     }
 
     state.visibleCount = C.DISPLAY_COUNT;
-    $("list-scroll").scrollTop = 0;
+    resetListScroll();
 
     syncFilterControls();
   }
@@ -3012,9 +3021,14 @@
           el("h2", { className: "gm-list-title" }, item.name,
             active ? el("span", { className: "gm-badge gm-badge-soft", text: "適用中" }) : null),
           el("p", { className: "gm-list-sub" }, icon("location-dot"), current.label),
-          el("p", { className: "gm-list-sub", text: Q.describeFilters(item.filters) }),
+          el("ul", { className: "gm-preset-chips", attrs: { "aria-label": "保存した条件" } },
+            ...Q.filterParts(item.filters).map((text, index) =>
+              el("li", {}, icon(index === 0 ? "location-dot" : index === 1 ? "utensils" : "check"), text)),
+          ),
           el("div", { className: "gm-preset-card-actions" },
-            actionButton("適用", () => applyPreset(item), "gm-btn gm-btn-primary gm-btn-sm", "play"),
+            active
+              ? actionButton("適用中", () => applyPreset(item), "gm-btn gm-btn-soft gm-btn-sm gm-preset-applied", "check")
+              : actionButton("適用", () => applyPreset(item), "gm-btn gm-btn-primary gm-btn-sm", "play"),
             actionButton("編集", () => showPresetForm(item, true), "gm-btn gm-btn-outline gm-btn-sm", "pen"),
             actionButton("削除", async () => {
               const ok = await UI.confirm({
@@ -3364,7 +3378,7 @@
     window.addEventListener("hashchange", () => run(() => navigate(currentHash())));
     document.querySelector(".skip-link").addEventListener("click", (event) => {
       event.preventDefault();
-      $("main-content").scrollTop = 0;
+      scrollPageTop();
       $("main-content").focus({ preventScroll: true });
     });
 
@@ -3418,6 +3432,7 @@
       applyFilters();
     }));
     $("open-filter").addEventListener("click", (event) => run(() => openFilters(event.currentTarget)));
+    $("open-genre-filter").addEventListener("click", (event) => run(() => openFilters(event.currentTarget, "genre")));
     $("quick-lunch").addEventListener("click", () => run(() => {
       const conditions = state.filters.conditions;
       state.filters.conditions = conditions.includes("lunch")
