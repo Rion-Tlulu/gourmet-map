@@ -4058,3 +4058,54 @@ html[data-theme="light"]:not([data-contrast="high"]) #page-locations > .gm-stora
 @media (min-width: 640px) {
   .gm-method-grid input:checked + label::after { margin-inline-start: 0.4rem; }
 }
+
+/* ---------- ヘッダーのロゴ（ファビコンと同じ画像） ---------- */
+.gm-brand-logo {
+  flex: 0 0 auto;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  border-radius: 0.7rem;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 18%);
+}
+@media (max-width: 639.98px) {
+  .gm-brand-logo { inline-size: 2.25rem; block-size: 2.25rem; border-radius: 0.55rem; }
+}
+
+/* ---------- 店舗カード：設備タグ・最寄り駅（640px以上で表示） ---------- */
+.gm-shop-features { display: flex; flex-wrap: wrap; gap: 0.3rem; margin: 0.2rem 0 0; padding: 0; list-style: none; }
+.gm-shop-features li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.1rem 0.5rem;
+  border: 1px solid var(--gm-border);
+  border-radius: 999px;
+  background: var(--gm-surface-2);
+  color: var(--gm-text);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
+.gm-shop-features li > i { color: var(--gm-primary); font-size: 0.85em; }
+@media (max-width: 639.98px) {
+  .gm-shop-features, .gm-shop-facts li:has(> .fa-train-subway) { display: none; }
+}
+
+/* ---------- タブレット：写真を上に置いた2列のカード ---------- */
+@media (min-width: 640px) and (max-width: 1023.98px) {
+  #restaurant-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+  #restaurant-list > li { display: flex; min-inline-size: 0; }
+  #restaurant-list .gm-shop-card {
+    flex: 1;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "photo" "body" "foot";
+    grid-template-rows: auto 1fr auto;
+    gap: 0.6rem;
+    padding: 0.75rem;
+  }
+  #restaurant-list .gm-shop-card .gm-shop-photo img { inline-size: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+  #restaurant-list .gm-shop-card .gm-shop-photo.is-placeholder img { object-fit: contain; }
+  #restaurant-list .gm-shop-name { font-size: 1.0625rem; }
+  #restaurant-list .gm-shop-foot { padding-block-start: 0.55rem; border-block-start: 1px solid var(--gm-border); }
+  #restaurant-list .gm-shop-facts .is-clamp-2 .gm-info-value { -webkit-line-clamp: 2; }
+}

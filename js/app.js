@@ -1740,6 +1740,26 @@
     return node;
   }
 
+  // カードに表示する設備タグ（掲載情報で「あり」と判定できるもの）
+  const CARD_FEATURES = Object.freeze([
+    ["card", "credit-card"],
+    ["nonSmoking", "ban-smoking"],
+    ["privateRoom", "door-closed"],
+    ["wifi", "wifi"],
+    ["child", "child"],
+    ["parking", "square-parking"],
+    ["freeFood", "utensils"],
+  ]);
+
+  function featureTags(shop) {
+    const tags = CARD_FEATURES
+      .filter(([condition]) => Q.classify(Q.conditionValue(shop, condition), condition) === "yes")
+      .slice(0, 4)
+      .map(([condition, iconName]) => el("li", {}, icon(iconName), Q.CONDITIONS[condition]));
+
+    return tags.length ? el("ul", { className: "gm-shop-features", attrs: { "aria-label": "設備・サービス" } }, ...tags) : null;
+  }
+
   function createCard(shop, context = "results") {
     const isFavoritePage = context === "favorites";
     const name = shop.name || "店舗名なし";
@@ -1773,6 +1793,7 @@
       shop.catchCopy ? el("p", { className: "gm-shop-catch", text: shop.catchCopy }) : null,
       shopLine("location-dot", "住所", displayAddress(shop.address), "gm-shop-address gm-clamp-1"),
       shopLine("person-walking", "距離", distanceText(shop), "gm-shop-distance"),
+      featureTags(shop),
     );
 
     // 営業時間などはカードでは要約表示（全文は詳細モーダルとツールチップで確認できる）
@@ -1788,6 +1809,7 @@
     const facts = el("ul", { className: "gm-shop-facts gm-info-list" },
       factItem("moon", "夜の予算", shop.budget, 1),
       factItem("clock", "営業時間", Q.formatOpenHours(shop.open), 2),
+      shop.stationName ? factItem("train-subway", "最寄り駅", shop.stationName, 1) : null,
       factItem("calendar-xmark", "定休日", shop.close, 1),
     );
     const actions = el("div", { className: "gm-card-actions" },
