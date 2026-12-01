@@ -271,11 +271,3 @@ GASをWebアプリとしてデプロイし、
 - [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
 
 画像提供：ホットペッパー グルメ（API提供画像）
-
-## [Contributors](https://github.com/Rion-Tlulu/リポジトリ名/graphs/contributors)
-
-<a href="https://github.com/Rion-Tlulu">
-  <img src="https://github.com/Rion-Tlulu.png?size=64" width="48" style="border-radius:50%"; alt="Rion-Tlulu">
-</a>
-
-[**Rion-Tlulu**](https://github.com/Rion-Tlulu)
