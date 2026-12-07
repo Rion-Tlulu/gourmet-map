@@ -114,7 +114,7 @@ UI・UX・UD・アクセシビリティを意識した画面設計と、
 ### お気に入り・店舗共有画面
 
 <p align="center">
-  <img src="docs/screenshot/favorites_share.png" alt="お気に入り・店舗共有画面のデザイン案" width="100%">
+  <img src="docs/screenshot/restaurant_favorites.png" alt="お気に入り・店舗共有画面のデザイン案" width="100%">
 </p>
 
 ※お気に入り機能は外部サービスの利用条件確認まで無効としています。
