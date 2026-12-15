@@ -175,7 +175,7 @@
     <header class="gm-header">
       <div class="gm-header-inner">
         <a class="gm-brand" href="#results" aria-label="グルメマップ 店舗検索へ">
-          <img class="gm-brand-logo" src="./assets/images/favicon-192.png" alt="" width="44" height="44" />
+          <span class="gm-brand-icon" aria-hidden="true"><i class="fa-solid fa-utensils"></i></span>
           <span class="gm-brand-title">グルメマップ</span>
         </a>
         <nav class="gm-desktop-nav" aria-label="メインメニュー">
@@ -194,7 +194,10 @@
             <a href="#settings" class="dropdown-item">設定・ヘルプ</a>
           </div>
         </div>
-      <div id="demo-banner" role="status" hidden><i class="fa-solid fa-flask" aria-hidden="true"></i> デモモード｜架空データ・外部通信なし</div>
+      <details id="demo-banner" hidden>
+        <summary><i class="fa-solid fa-flask" aria-hidden="true"></i> デモモード・架空データ <span>利用制限について</span></summary>
+        <p>デモ中は外部通信、GPS、共有、自動更新を停止します。変更は保存されません。</p>
+      </details>
       <div class="gm-district">
         <div class="gm-district-inner">
           <div class="dropdown">
@@ -260,23 +263,23 @@
 
       <section id="page-guide" class="gm-page" hidden>
         <div class="gm-guide-hero">
-          <h1><img src="./assets/images/favicon-192.png" alt="" /><span class="gm-brand-title">グルメマップ</span></h1>
+          <h1><span class="gm-brand-icon" aria-hidden="true"><i class="fa-solid fa-utensils"></i></span><span class="gm-brand-title">グルメマップ</span></h1>
           <strong>毎日のランチ探しを、もっと楽しく</strong>
           <span class="gm-version">v1.0.1（ポートフォリオ版）</span>
         </div>
         <div class="gm-card gm-guide-body">
           <h2 class="gm-card-title">このアプリでできること</h2>
-          <p>登録地点や一時検索地点の周辺（最大3km）から、飲食店を検索・比較できるWebアプリです。</p>
+          <p>好きな地点から半径3km以内のお店を探して、比較できます。</p>
           <ol class="gm-steps">
             <li><h3><b>1</b> 地点を指定</h3><img src="./assets/images/guide-map.png" alt="" /><p>自宅・職場・駅などを登録。<br />保存せず一時検索もできます。</p></li>
             <li><h3><b>2</b> 条件で探す</h3><img src="./assets/images/guide-search.png" alt="" /><p>距離・徒歩時間・ジャンル・予算<br />設備などで絞り込みます。</p></li>
             <li><h3><b>3</b> お店を見つける</h3><img src="./assets/images/guide-card.png" alt="" /><p>一覧・地図・比較・集計で<br />気になるお店を確認します。</p></li>
           </ol>
           <div class="gm-two">
-            <button id="start-normal" class="gm-btn gm-btn-primary"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>通常の店舗検索を始める</button>
+            <button id="start-normal" class="gm-btn gm-btn-primary"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>店舗検索を始める</button>
             <button data-demo class="gm-btn gm-btn-outline-primary"><i class="fa-solid fa-flask" aria-hidden="true"></i>デモで試す（架空データ）</button>
           </div>
-          <p class="gm-notice"><i class="fa-solid fa-circle-info" aria-hidden="true"></i>ガイドは任意です。位置情報は利用目的を確認し、必要なときだけ取得します。</p>
+          <p class="gm-notice"><i class="fa-solid fa-circle-info" aria-hidden="true"></i>現在地は、利用目的を確認して許可したときだけ取得します。</p>
           <a href="#privacy"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> プライバシーポリシー（任意閲覧）</a>
         </div>
       </section>
@@ -314,7 +317,6 @@
       <!-- 店舗検索・一覧・地図 -->
       <section id="page-results" class="gm-page" aria-labelledby="results-title">
         <h1 id="results-title" class="visually-hidden">店舗検索</h1>
-        <p id="demo-note" class="gm-notice" hidden>架空の地点と店舗で検索・比較・抽選・集計を体験できます。GPS・外部リンク・共有・自動更新は無効です。デモの変更は保存されません。</p>
         <div class="gm-search-panel">
           <div class="gm-search-tools">
             <div class="gm-select-wrap gm-search-keyword">
@@ -332,8 +334,8 @@
                 <option value="1000">1km以内</option><option value="1500">1.5km以内</option>
                 <option value="2000">2km以内</option><option value="2500">2.5km以内</option><option value="3000">3km以内</option>
                 <optgroup label="概算徒歩時間（直線距離換算）">
-                  <option value="w5">概算徒歩5分以内</option><option value="w10">概算徒歩10分以内</option><option value="w15">概算徒歩15分以内</option>
-                  <option value="w20">概算徒歩20分以内</option><option value="w30">概算徒歩30分以内</option><option value="w0">概算徒歩・指定なし</option>
+                  <option value="w5">徒歩約5分以内</option><option value="w10">徒歩約10分以内</option><option value="w15">徒歩約15分以内</option>
+                  <option value="w20">徒歩約20分以内</option><option value="w30">徒歩約30分以内</option><option value="w0">徒歩・指定なし</option>
                 </optgroup>
               </select>
             </label>
@@ -354,7 +356,6 @@
           </div>
 
           <div class="gm-quick-strip">
-            <span class="gm-genre-heading" aria-hidden="true">ジャンル<br />から探す</span>
             <button type="button" id="quick-lunch" class="gm-quick-chip" aria-pressed="false">
               <i class="fa-regular fa-sun" aria-hidden="true"></i><span>ランチあり</span>
             </button>
@@ -363,12 +364,6 @@
             <button type="button" id="quick-genres-more" class="gm-genre-tile gm-genre-more" aria-haspopup="dialog" aria-controls="filter-sheet" hidden></button>
           </div>
 
-          <div class="gm-decisions">
-            <button id="compare" class="gm-btn gm-btn-outline gm-btn-sm"><i class="fa-solid fa-scale-balanced" aria-hidden="true"></i><span>店舗比較（0/3）</span></button>
-            <button id="draw" class="gm-btn gm-btn-outline gm-btn-sm"><i class="fa-solid fa-shuffle" aria-hidden="true"></i>ランダム選択</button>
-            <a href="#stats" class="gm-btn gm-btn-outline gm-btn-sm"><i class="fa-solid fa-chart-column" aria-hidden="true"></i>集計・分析</a>
-            <a href="#presets" class="gm-btn gm-btn-outline gm-btn-sm"><i class="fa-solid fa-layer-group" aria-hidden="true"></i>プリセット</a>
-          </div>
           <div id="active-bar" class="gm-active-bar" hidden>
             <span class="gm-active-label" id="active-label">適用中</span>
             <ul id="active-chips" class="gm-chip-row" aria-labelledby="active-label"></ul>
@@ -376,13 +371,20 @@
           </div>
         </div>
 
-        <div class="gm-results-meta">
-          <strong id="result-count" role="status"></strong>
-          <span id="acquisition-status"></span>
-          <span id="last-updated">未取得</span>
-          <div class="gm-result-actions">
-            <button type="button" id="refresh-results" class="gm-btn gm-btn-outline-primary gm-btn-sm"><i class="fa-solid fa-rotate" aria-hidden="true"></i>更新</button>
-            <button type="button" id="quick-save-preset" class="gm-btn gm-btn-ghost gm-btn-sm" aria-label="条件を保存" title="条件を保存"><i class="fa-regular fa-bookmark" aria-hidden="true"></i><span>条件を保存</span></button>
+        <div class="gm-results-toolbar">
+          <div class="gm-decisions" role="group" aria-label="検索結果から選ぶ">
+            <button id="compare" class="gm-btn gm-btn-outline gm-btn-sm"><i class="fa-solid fa-scale-balanced" aria-hidden="true"></i>比較 <span>0/3</span></button>
+            <button id="draw" class="gm-btn gm-btn-outline gm-btn-sm"><i class="fa-solid fa-shuffle" aria-hidden="true"></i>ランダム</button>
+            <a href="#stats" class="gm-btn gm-btn-outline gm-btn-sm"><i class="fa-solid fa-chart-column" aria-hidden="true"></i>集計・分析</a>
+          </div>
+          <div class="gm-results-meta">
+            <strong id="result-count" role="status"></strong>
+            <span id="acquisition-status"></span>
+            <span id="last-updated">未取得</span>
+            <div class="gm-result-actions">
+              <button type="button" id="refresh-results" class="gm-btn gm-btn-outline-primary gm-btn-sm"><i class="fa-solid fa-rotate" aria-hidden="true"></i>更新</button>
+              <button type="button" id="quick-save-preset" class="gm-btn gm-btn-ghost gm-btn-sm" aria-label="条件を保存" title="条件を保存"><i class="fa-regular fa-bookmark" aria-hidden="true"></i><span>条件を保存</span></button>
+            </div>
           </div>
         </div>
         <p id="map-unavailable-note" class="gm-notice" role="status" hidden>地図を表示できません。一覧で店舗を確認できます。</p>
@@ -514,10 +516,10 @@
 
         <div class="gm-settings-layout">
           <nav class="gm-settings-nav" aria-label="設定メニュー">
-            <button type="button" class="gm-btn gm-btn-outline" data-setting-target="appearance-title" aria-pressed="true"><i class="fa-solid fa-desktop" aria-hidden="true"></i>表示・アクセシビリティ</button>
+            <button type="button" class="gm-btn gm-btn-outline" data-setting-target="appearance-title" aria-pressed="true"><i class="fa-solid fa-desktop" aria-hidden="true"></i>表示</button>
             <button type="button" class="gm-btn gm-btn-outline" data-setting-target="refresh-title" aria-pressed="false"><i class="fa-solid fa-rotate" aria-hidden="true"></i>自動更新</button>
             <button type="button" class="gm-btn gm-btn-outline" data-setting-target="settings-storage-title" aria-pressed="false"><i class="fa-solid fa-database" aria-hidden="true"></i>保存データ</button>
-            <button type="button" class="gm-btn gm-btn-outline" data-setting-target="other-settings-title" aria-pressed="false"><i class="fa-solid fa-circle-info" aria-hidden="true"></i>ヘルプ・アプリ情報</button>
+            <button type="button" class="gm-btn gm-btn-outline" data-setting-target="other-settings-title" aria-pressed="false"><i class="fa-solid fa-circle-info" aria-hidden="true"></i>ヘルプ</button>
           </nav>
           <div class="gm-settings-cards">
             <form id="settings-form" novalidate>
@@ -532,7 +534,7 @@
                     <input type="radio" class="btn-check" name="theme" id="theme-dark" value="dark" />
                     <label for="theme-dark"><i class="fa-regular fa-moon" aria-hidden="true"></i>ダーク</label>
                     <input type="radio" class="btn-check" name="theme" id="theme-system" value="system" />
-                    <label for="theme-system"><i class="fa-solid fa-desktop" aria-hidden="true"></i>システム連動</label>
+                    <label for="theme-system"><i class="fa-solid fa-desktop" aria-hidden="true"></i>端末設定</label>
                   </div>
                 </fieldset>
 
@@ -551,7 +553,7 @@
                 <div class="gm-setting-row gm-switch-row form-check form-switch">
                   <label class="form-check-label" for="high-contrast">
                     <span class="gm-setting-label">ハイコントラスト</span>
-                    <span class="gm-help tw-block tw-m-0">文字やボタンのコントラストを強くします</span>
+                    <span class="gm-help tw-block tw-m-0">文字やボタンをくっきり表示します</span>
                   </label>
                   <input class="form-check-input" type="checkbox" role="switch" id="high-contrast" />
                 </div>

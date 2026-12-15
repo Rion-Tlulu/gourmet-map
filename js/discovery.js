@@ -41,7 +41,8 @@
         UI.toast("検索結果から外れた店舗を比較から除きました。", "info");
         comparison = selected.map((s) => s.id);
       }
-      $("compare").querySelector("span").textContent = "店舗比較（" + comparison.length + "/3）";
+      $("compare").querySelector("span").textContent = comparison.length + "/3";
+      $("compare").setAttribute("aria-label", `店舗比較（${comparison.length}/3）`);
       $("compare").classList.toggle("gm-btn-primary", comparison.length >= 2);
       $("compare").classList.toggle("gm-btn-outline", comparison.length < 2);
       $("draw").disabled = !state.filtered.length;
@@ -126,7 +127,8 @@
       actions.applyAppearance();
       actions.renderSettings();
       $("maintenance-banner").hidden = true;
-      $("demo-banner").hidden = $("demo-note").hidden = !demo;
+      $("demo-banner").hidden = !demo;
+      $("demo-banner").open = false;
       document.body.classList.toggle("is-demo", demo);
       $("mode").querySelector("span").textContent = demo ? "通常に戻る" : "デモで試す";
       $("method-gps").disabled = demo;
