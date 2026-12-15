@@ -14,3 +14,6 @@
 *.woff2 binary
 *.pdf binary
 *.exe binary
+
+# SRI 検証のため配布元のバイト列を保つ
+assets/vendor/** -text

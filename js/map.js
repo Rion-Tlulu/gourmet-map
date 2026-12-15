@@ -5,7 +5,7 @@
  * - 店舗名などの外部データは DOM 要素として渡し、HTML 文字列として扱わない
  *   （bindPopup・bindTooltip に文字列を渡さないこと。XSS 対策）。
  * - 地図タイルは表示中のみ取得し、先読み・一括取得はしない（OSM タイルポリシー）。
- * 依存：config.js・storage.js・search.js・Leaflet（CDN）
+ * 依存：config.js・storage.js・search.js・Leaflet（同梱）
  */
 (function (GM) {
   "use strict";
@@ -18,6 +18,7 @@
   let originMarker = null;
   let radiusCircle = null;
   let homeBounds = null;
+  let detailMap = null;
   let overviewMap = null;
   let overviewLayers = null;
 
@@ -72,6 +73,15 @@
   function addTiles(map) {
     const L = getLeaflet();
 
+    if (GM.Storage.isDemo()) {
+      map.setMaxZoom(19);
+      map.setMinZoom(10);
+      map.attributionControl.setPrefix(false);
+      map.attributionControl.addAttribution("架空の街・模式図");
+      L.tileLayer("./assets/images/demo-map.svg", { minZoom: 10, maxZoom: 19,
+        tileSize: 640, maxNativeZoom: 13 }).addTo(map);
+      return;
+    }
     const tiles = L.tileLayer(C.MAP_TILE_URL, {
       maxZoom: 19,
       // OSMタイルポリシー：帰属表示を常に表示
@@ -129,14 +139,18 @@
   }
 
   // お気に入りは色だけでなく形（ハート）でも区別（MAP-03）
-  function createShopIcon(isFavorite) {
+  function createShopIcon(isFavorite, number) {
     const L = getLeaflet();
 
+    const pin = isFavorite ? iconNode("heart", "gm-marker-favorite") : iconNode("utensils", "gm-marker-shop");
+    if (number && !isFavorite) {
+      const label = document.createElement("strong");
+      label.textContent = String(number);
+      pin.replaceChildren(label);
+    }
     return L.divIcon({
       className: "gm-marker-wrapper",
-      html: isFavorite
-        ? iconNode("heart", "gm-marker-favorite")
-        : iconNode("utensils", "gm-marker-shop"),
+      html: pin,
       iconSize: [36, 36],
       iconAnchor: [18, 36],
       popupAnchor: [0, -32],
@@ -203,11 +217,17 @@
     restaurantMap = L.map("restaurant-map", {
       zoomControl: true,
       zoomAnimation: false,
+      zoomSnap: 0.25,
       scrollWheelZoom: false,
       keyboard: true,
     }).setView([location.lat, location.lng], C.MAP_ZOOM);
 
     setupMapA11y(restaurantMap, "店舗地図");
+    restaurantMap.on("moveend", () => {
+      const moved = originMarker && restaurantMap.getCenter().distanceTo(originMarker.getLatLng()) > 15;
+      document.getElementById("around").hidden = !moved;
+      document.getElementById("restaurant-map").classList.toggle("is-moved", Boolean(moved));
+    });
     document.getElementById("map-toolbar").append(
       restaurantMap.zoomControl.getContainer(),
       addRecenterControl(restaurantMap).getContainer(),
@@ -226,7 +246,7 @@
       typeof L.markerClusterGroup === "function"
         ? L.markerClusterGroup({
             animate: false,
-            maxClusterRadius: 32,
+            maxClusterRadius: 58,
             spiderfyOnMaxZoom: true,
             showCoverageOnHover: false,
           })
@@ -288,8 +308,8 @@
     // 登録地点は店舗と別のマーカー（MAP-02）
     originMarker = L.marker(center, {
       icon: createOriginIcon(location.source),
-      title: "登録地点：" + location.label,
-      alt: "登録地点：" + location.label,
+      title: "検索起点：" + location.label,
+      alt: "検索起点：" + location.label,
       keyboard: true,
       zIndexOffset: 1000,
     }).addTo(map);
@@ -324,7 +344,7 @@
       const isFavorite = favorites.has(shop.id);
 
       const marker = L.marker([shop.lat, shop.lng], {
-        icon: createShopIcon(isFavorite),
+        icon: createShopIcon(isFavorite, markers.length + 1),
         title: shop.name,
         alt: shop.name + (isFavorite ? "（お気に入り）" : ""),
         keyboard: true,
@@ -352,7 +372,7 @@
     // 近い100件が狭い範囲に集まる地域でも、円全体を表示してピンが重なりすぎないようにする。
     homeBounds = radiusCircle.getBounds();
 
-    if (markers.length) {
+    if (markers.length && !GM.Storage.isDemo()) {
       const shopBounds = L.latLngBounds([center, ...markers.map((marker) => marker.getLatLng())]).pad(0.12);
 
       if (homeBounds.contains(shopBounds)) {
@@ -371,6 +391,7 @@
   function hideRestaurants() {
     if (!restaurantMap) return;
 
+    document.getElementById("around").hidden = true;
     restaurantResizeObserver?.disconnect();
     restaurantResizeObserver = null;
     setMapMessage(restaurantMap.getContainer(), "");
@@ -512,9 +533,39 @@
       color: "#c34318",
       fillColor: "#f59a47",
       fillOpacity: 0.09,
+      dashArray: "7 5",
       weight: 2,
       interactive: false,
     });
+  }
+
+  function hideDetail() {
+    if (detailMap) {
+      setMapMessage(detailMap.getContainer(), "");
+      detailMap.remove();
+      detailMap = null;
+    }
+    document.getElementById("detail-map").hidden = true;
+  }
+
+  function showDetail(origin, shop, radius) {
+    hideDetail();
+    if (![origin, shop].every((p) => p && GM.Storage.validCoordinates(p.lat, p.lng))) return;
+    const L = getLeaflet();
+    const container = document.getElementById("detail-map");
+    container.hidden = false;
+    detailMap = L.map(container, { scrollWheelZoom: false, zoomSnap: 0.25 });
+    setupMapA11y(detailMap, "検索起点と店舗の位置");
+    addTiles(detailMap);
+    const start = [origin.lat, origin.lng];
+    const end = [shop.lat, shop.lng];
+    searchCircle(start, radius).addTo(detailMap);
+    L.marker(start, { icon: createOriginIcon(origin.source), title: origin.label }).addTo(detailMap);
+    const name = document.createElement("span");
+    name.textContent = shop.name;
+    L.marker(end, { icon: createShopIcon(false), title: shop.name }).addTo(detailMap)
+      .bindTooltip(name, { permanent: true, direction: "bottom" });
+    detailMap.fitBounds([start, end], { padding: [65, 50], maxZoom: 16, animate: false });
   }
 
   function showLocationOverview(location, resetView) {
@@ -561,6 +612,8 @@
     ======================================== */
 
   GM.Map = Object.freeze({
+    showDetail, hideDetail,
+    center: () => restaurantMap?.getCenter(),
     isAvailable,
     showRestaurants,
     hideRestaurants,

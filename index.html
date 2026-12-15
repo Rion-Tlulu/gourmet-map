@@ -6,7 +6,7 @@
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <meta
       name="description"
-      content="よく行く駅・自宅・職場などを登録して、半径3km以内の飲食店をジャンルや設備条件で絞り込み、地図で確認できる無料のグルメ検索Webアプリ。ログイン不要で、地点や設定は端末内に保存します。"
+      content="登録地点や一時検索地点から半径3km以内の飲食店を距離・概算徒歩時間・ジャンル・ディナー予算・設備で絞り込み、地図や比較表で確認できる無料のグルメ検索Webアプリ。ログイン不要で、地点や設定は端末内に保存します。"
     />
     <meta name="robots" content="index, follow, max-image-preview:large" />
     <meta name="author" content="Rion-Tlulu" />
@@ -50,7 +50,7 @@
         "alternateName": "Gourmet Map",
         "url": "https://rion-tlulu.github.io/gourmet-map/",
         "image": "https://rion-tlulu.github.io/gourmet-map/assets/images/Ogp-Image.png",
-        "description": "よく行く駅・自宅・職場などを登録して、半径3km以内の飲食店をジャンルや設備条件で絞り込み、地図で確認できるグルメ検索Webアプリ。",
+        "description": "登録地点や一時検索地点から半径3km以内の飲食店を距離・概算徒歩時間・ジャンル・ディナー予算・設備で絞り込み、地図や比較表で確認できるグルメ検索Webアプリ。",
         "applicationCategory": "TravelApplication",
         "operatingSystem": "Web",
         "inLanguage": "ja",
@@ -65,17 +65,16 @@
       frame-ancestors 等の meta で無効な指定は記載しない。
       - script-src のハッシュは、ローカル確認用の VS Code 拡張「Live Server」(5.7.x) が差し込む
         自動再読み込みスクリプトのみを許可する（内容が完全一致する場合だけ実行される。本番には存在しない）。
-      - connect-src の jsdelivr は、開発者ツールがライブラリのソースマップ（.map）を読むためのもの。
     -->
     <meta
       http-equiv="Content-Security-Policy"
       content="
         default-src 'self';
-        script-src 'self' https://cdn.jsdelivr.net 'sha256-vvt4KWwuNr51XfE5m+hzeNEGhiOfZzG97ccfqGsPwvE=';
-        style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com;
-        font-src 'self' https://cdn.jsdelivr.net https://fonts.gstatic.com;
-        img-src 'self' data: blob: https://tile.openstreetmap.org https://*.hotp.jp https://*.hotpepper.jp https://cdn.jsdelivr.net;
-        connect-src 'self' https://script.google.com https://script.googleusercontent.com https://cdn.jsdelivr.net;
+        script-src 'self' 'sha256-vvt4KWwuNr51XfE5m+hzeNEGhiOfZzG97ccfqGsPwvE=';
+        style-src 'self' 'unsafe-inline';
+        font-src 'self';
+        img-src 'self' data: blob: https://tile.openstreetmap.org https://*.hotp.jp https://*.hotpepper.jp;
+        connect-src 'self' https://script.google.com https://script.googleusercontent.com;
         object-src 'none';
         base-uri 'self';
         form-action 'self';
@@ -95,7 +94,7 @@
     <!-- Bootstrap（モーダル・オフキャンバス・ドロップダウン・トースト） -->
     <link
       rel="stylesheet"
-      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+      href="./assets/vendor/bootstrap@5.3.3/dist/css/bootstrap.min.css"
       integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH"
       crossorigin="anonymous"
     />
@@ -103,19 +102,19 @@
     <!-- Leaflet -->
     <link
       rel="stylesheet"
-      href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"
+      href="./assets/vendor/leaflet@1.9.4/dist/leaflet.css"
       integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H"
       crossorigin="anonymous"
     />
     <link
       rel="stylesheet"
-      href="https://cdn.jsdelivr.net/npm/leaflet.markercluster@1.5.3/dist/MarkerCluster.css"
+      href="./assets/vendor/leaflet.markercluster@1.5.3/dist/MarkerCluster.css"
       integrity="sha384-pmjIAcz2bAn0xukfxADbZIb3t8oRT9Sv0rvO+BR5Csr6Dhqq+nZs59P0pPKQJkEV"
       crossorigin="anonymous"
     />
     <link
       rel="stylesheet"
-      href="https://cdn.jsdelivr.net/npm/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css"
+      href="./assets/vendor/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css"
       integrity="sha384-wgw+aLYNQ7dlhK47ZPK7FRACiq7ROZwgFNg0m04avm4CaXS+Z9Y7nMu8yNjBKYC+"
       crossorigin="anonymous"
     />
@@ -123,18 +122,11 @@
     <!-- Font Awesome Free -->
     <link
       rel="stylesheet"
-      href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.7.2/css/all.min.css"
+      href="./assets/vendor/@fortawesome/fontawesome-free@6.7.2/css/all.min.css"
       integrity="sha384-nRgPTkuX86pH8yjPJUAFuASXQSSl2/bBUiNV47vSYpKFxHJhbcrGnmlYpYJMeD7a"
       crossorigin="anonymous"
     />
 
-    <!-- Google Fonts（Noto Sans JP・Inter） -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+JP:wght@400;500;700;800&display=swap"
-    />
 
     <!-- アプリCSS（Tailwind事前生成 → 補助CSS → アクセシビリティ） -->
     <link rel="stylesheet" href="./css/app.css" />
@@ -142,28 +134,23 @@
     <!-- 外部ライブラリ（版固定・SRI） -->
     <script
       defer
-      src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+      src="./assets/vendor/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
       integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz"
       crossorigin="anonymous"
     ></script>
     <script
       defer
-      src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"
+      src="./assets/vendor/leaflet@1.9.4/dist/leaflet.js"
       integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH"
       crossorigin="anonymous"
     ></script>
     <script
       defer
-      src="https://cdn.jsdelivr.net/npm/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"
+      src="./assets/vendor/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"
       integrity="sha384-eXVCORTRlv4FUUgS/xmOyr66XBVraen8ATNLMESp92FKXLAMiKkerixTiBvXriZr"
       crossorigin="anonymous"
     ></script>
-    <script
-      defer
-      src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"
-      integrity="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k"
-      crossorigin="anonymous"
-    ></script>
+    <script defer src="./assets/vendor/chart.js@4.5.1/chart.umd.min.js" integrity="sha384-jb8JQMbMoBUzgWatfe6COACi2ljcDdZQ2OxczGA3bGNeWe+6DChMTBJemed7ZnvJ"></script>
 
     <!-- アプリ -->
     <script defer src="./js/config.js"></script>
@@ -172,6 +159,10 @@
     <script defer src="./js/search.js"></script>
     <script defer src="./js/map.js"></script>
     <script defer src="./js/ui.js"></script>
+    <script defer src="./js/demo.js"></script>
+    <script defer src="./js/insights.js"></script>
+    <script defer src="./js/pwa.js"></script>
+    <script defer src="./js/discovery.js"></script>
     <script defer src="./js/app.js"></script>
   </head>
 
@@ -190,11 +181,20 @@
         <nav class="gm-desktop-nav" aria-label="メインメニュー">
           <a href="#results" data-nav="results"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><span>店舗検索</span></a>
           <a href="#locations" data-nav="locations"><i class="fa-solid fa-location-dot" aria-hidden="true"></i><span>地点管理</span></a>
-          <a href="#favorites" data-nav="favorites"><i class="fa-regular fa-heart" aria-hidden="true"></i><span>お気に入り</span></a>
-          <a href="#settings" data-nav="settings"><i class="fa-solid fa-gear" aria-hidden="true"></i><span>設定</span></a>
+          <a href="#favorites" data-nav="favorites" hidden><i class="fa-regular fa-heart" aria-hidden="true"></i><span>お気に入り</span></a>
           <a href="#presets" data-nav="presets"><i class="fa-solid fa-layer-group" aria-hidden="true"></i><span>プリセット</span></a>
+          <a href="#settings" data-nav="settings"><i class="fa-solid fa-gear" aria-hidden="true"></i><span>設定</span></a>
         </nav>
       </div>
+        <div class="dropdown gm-burger">
+          <button class="gm-icon-btn" aria-label="メニュー" data-bs-toggle="dropdown" aria-expanded="false"><i class="fa-solid fa-bars" aria-hidden="true"></i></button>
+          <div class="dropdown-menu dropdown-menu-end gm-dropdown">
+            <a href="#guide" class="dropdown-item">使い方ガイド</a><a href="#results" class="dropdown-item">店舗検索</a>
+            <a href="#locations" class="dropdown-item">地点管理</a><a href="#presets" class="dropdown-item">プリセット</a>
+            <a href="#settings" class="dropdown-item">設定・ヘルプ</a>
+          </div>
+        </div>
+      <div id="demo-banner" role="status" hidden><i class="fa-solid fa-flask" aria-hidden="true"></i> デモモード｜架空データ・外部通信なし</div>
       <div class="gm-district">
         <div class="gm-district-inner">
           <div class="dropdown">
@@ -203,7 +203,9 @@
             </button>
             <ul class="dropdown-menu gm-dropdown" id="header-location-menu" aria-labelledby="header-location-button"></ul>
           </div>
-          <a href="#locations" class="gm-btn gm-btn-soft gm-btn-sm gm-district-link"><i class="fa-solid fa-gear" aria-hidden="true"></i>地点管理</a>
+          <button class="gm-btn gm-btn-outline gm-btn-sm" id="temporary"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>一時検索</button>
+          <a href="#locations" class="gm-btn gm-btn-outline gm-btn-sm gm-district-link"><i class="fa-solid fa-location-dot" aria-hidden="true"></i>地点管理</a>
+          <button class="gm-btn gm-btn-outline-primary gm-btn-sm" id="mode"><i class="fa-solid fa-flask" aria-hidden="true"></i><span>デモで試す</span></button>
         </div>
       </div>
     </header>
@@ -211,11 +213,16 @@
     <main id="main-content" class="gm-main" tabindex="-1">
       <!-- 共通の状態表示 -->
       <div class="gm-global-alerts">
+        <div id="update-ready" class="gm-notice" hidden>新しいバージョンがあります。<a href="#pwa">更新を確認</a><button class="gm-btn gm-btn-sm" id="update-later">あとで</button></div>
+        <div id="temp-banner" class="gm-notice" hidden>一時検索中・再読み込みで破棄
+          <button class="gm-btn gm-btn-sm gm-btn-outline" id="promote">地点として登録</button>
+          <button class="gm-btn gm-btn-sm gm-btn-outline" id="restore-location">登録地点に戻る</button>
+        </div>
         <div id="offline-banner" class="gm-alert gm-alert-warning" role="status" hidden>
           <i class="fa-solid fa-wifi" aria-hidden="true"></i>
           <div>
             <strong>オフラインです</strong>
-            <p class="tw-m-0">インターネット接続を確認してください。接続が回復すると自動で再取得します。（ERR_OFFLINE）</p>
+            <p class="tw-m-0">通常検索・外部リンク・自動更新は停止中です。<a href="#pwa">接続を確認</a> <button class="gm-btn gm-btn-outline" data-demo>デモで試す</button></p>
           </div>
         </div>
 
@@ -232,7 +239,7 @@
           <div>
             <strong>端末にデータを保存できません</strong>
             <p class="tw-m-0">
-              ブラウザの設定（プライベートモード・保存の無効化など）により、登録地点や設定を保存できません。（ERR_STORAGE）
+              ブラウザの設定・空き容量を確認してください。デモと一時検索は保存せずに使えます。（ERR_STORAGE）
             </p>
           </div>
         </div>
@@ -251,9 +258,63 @@
 
       <div id="sr-announcer" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
 
+      <section id="page-guide" class="gm-page" hidden>
+        <div class="gm-guide-hero">
+          <h1><img src="./assets/images/favicon-192.png" alt="" /><span class="gm-brand-title">グルメマップ</span></h1>
+          <strong>毎日のランチ探しを、もっと楽しく</strong>
+          <span class="gm-version">v1.0.1（ポートフォリオ版）</span>
+        </div>
+        <div class="gm-card gm-guide-body">
+          <h2 class="gm-card-title">このアプリでできること</h2>
+          <p>登録地点や一時検索地点の周辺（最大3km）から、飲食店を検索・比較できるWebアプリです。</p>
+          <ol class="gm-steps">
+            <li><h3><b>1</b> 地点を指定</h3><img src="./assets/images/guide-map.png" alt="" /><p>自宅・職場・駅などを登録。<br />保存せず一時検索もできます。</p></li>
+            <li><h3><b>2</b> 条件で探す</h3><img src="./assets/images/guide-search.png" alt="" /><p>距離・徒歩時間・ジャンル・予算<br />設備などで絞り込みます。</p></li>
+            <li><h3><b>3</b> お店を見つける</h3><img src="./assets/images/guide-card.png" alt="" /><p>一覧・地図・比較・集計で<br />気になるお店を確認します。</p></li>
+          </ol>
+          <div class="gm-two">
+            <button id="start-normal" class="gm-btn gm-btn-primary"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>通常の店舗検索を始める</button>
+            <button data-demo class="gm-btn gm-btn-outline-primary"><i class="fa-solid fa-flask" aria-hidden="true"></i>デモで試す（架空データ）</button>
+          </div>
+          <p class="gm-notice"><i class="fa-solid fa-circle-info" aria-hidden="true"></i>ガイドは任意です。位置情報は利用目的を確認し、必要なときだけ取得します。</p>
+          <a href="#privacy"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> プライバシーポリシー（任意閲覧）</a>
+        </div>
+      </section>
+      <section id="page-compare" class="gm-page" hidden>
+        <div class="gm-page-head"><h1 class="gm-page-title"><i class="fa-solid fa-scale-balanced" aria-hidden="true"></i> 店舗比較 <span id="comparison-count"></span></h1>
+          <button id="clear-compare" class="gm-btn gm-btn-outline-primary">すべて解除</button>
+        </div>
+        <p class="gm-notice">直線距離・概算徒歩時間（直線距離換算）・掲載情報の比較です。店舗の優劣や営業中を保証しません。</p>
+        <div id="compare-content"></div>
+        <a class="gm-btn gm-btn-outline" href="#results">← 店舗一覧に戻る</a>
+      </section>
+      <section id="page-stats" class="gm-page" hidden>
+        <div class="gm-page-head"><h1 class="gm-page-title"><i class="fa-solid fa-chart-column" aria-hidden="true"></i> 検索結果の集計・分析</h1>
+          <a class="gm-btn gm-btn-outline" href="#results">← 店舗一覧に戻る</a></div>
+        <div id="stats-content"></div>
+      </section>
+      <section id="page-pwa" class="gm-page" hidden>
+        <div class="gm-page-head"><h1 class="gm-page-title">アプリを使いやすく</h1><a href="#settings" class="gm-btn gm-btn-outline">設定へ戻る</a></div>
+        <div class="gm-two">
+          <section class="gm-card"><h2 class="gm-card-title">ホーム画面に追加</h2>
+            <p>対応ブラウザではメニューや共有から「ホーム画面に追加」を選べます。利用できる操作は端末によって異なります。</p>
+            <button id="install" class="gm-btn gm-btn-primary" hidden>ホーム画面に追加</button>
+          </section>
+          <section class="gm-card"><h2 class="gm-card-title">アプリの更新</h2>
+            <p id="sw-status" role="status">通常のWebアプリとして利用できます。</p>
+            <button class="gm-btn gm-btn-primary" id="update-now" hidden>今すぐ更新</button>
+          </section>
+        </div>
+        <section class="gm-card"><h2 class="gm-card-title" id="network-status"></h2>
+          <p>初回のオンライン読み込み後は、オフラインでもアプリ本体と架空データのデモを利用できます。実店舗情報・画像・地図タイル・位置情報はオフライン用に保存しません。</p>
+          <button class="gm-btn gm-btn-outline" id="reconnect">接続を再確認</button>
+          <button class="gm-btn gm-btn-primary" data-demo>デモで試す（架空データ）</button>
+        </section>
+      </section>
       <!-- 店舗検索・一覧・地図 -->
       <section id="page-results" class="gm-page" aria-labelledby="results-title">
         <h1 id="results-title" class="visually-hidden">店舗検索</h1>
+        <p id="demo-note" class="gm-notice" hidden>架空の地点と店舗で検索・比較・抽選・集計を体験できます。GPS・外部リンク・共有・自動更新は無効です。デモの変更は保存されません。</p>
         <div class="gm-search-panel">
           <div class="gm-search-tools">
             <div class="gm-select-wrap gm-search-keyword">
@@ -270,11 +331,16 @@
                 <option value="300">300m以内</option><option value="500">500m以内</option>
                 <option value="1000">1km以内</option><option value="1500">1.5km以内</option>
                 <option value="2000">2km以内</option><option value="2500">2.5km以内</option><option value="3000">3km以内</option>
+                <optgroup label="概算徒歩時間（直線距離換算）">
+                  <option value="w5">概算徒歩5分以内</option><option value="w10">概算徒歩10分以内</option><option value="w15">概算徒歩15分以内</option>
+                  <option value="w20">概算徒歩20分以内</option><option value="w30">概算徒歩30分以内</option><option value="w0">概算徒歩・指定なし</option>
+                </optgroup>
               </select>
             </label>
             <button type="button" id="open-genre-filter" class="gm-btn gm-btn-outline gm-search-genre" aria-controls="filter-sheet" aria-haspopup="dialog">
               <i class="fa-solid fa-utensils" aria-hidden="true"></i><span>ジャンル</span><i class="fa-solid fa-chevron-down gm-btn-caret" aria-hidden="true"></i>
             </button>
+            <button id="open-budget" class="gm-btn gm-btn-outline" aria-controls="filter-sheet" aria-haspopup="dialog"><i class="fa-solid fa-yen-sign" aria-hidden="true"></i>ディナー予算<i class="fa-solid fa-chevron-down gm-btn-caret" aria-hidden="true"></i></button>
             <button type="button" id="open-filter" class="gm-btn gm-btn-outline" aria-controls="filter-sheet" aria-haspopup="dialog">
               <i class="fa-solid fa-sliders" aria-hidden="true"></i><span>詳細条件</span><span id="filter-count-badge" class="gm-badge" hidden></span><i class="fa-solid fa-chevron-down gm-btn-caret" aria-hidden="true"></i>
             </button>
@@ -297,6 +363,12 @@
             <button type="button" id="quick-genres-more" class="gm-genre-tile gm-genre-more" aria-haspopup="dialog" aria-controls="filter-sheet" hidden></button>
           </div>
 
+          <div class="gm-decisions">
+            <button id="compare" class="gm-btn gm-btn-outline gm-btn-sm"><i class="fa-solid fa-scale-balanced" aria-hidden="true"></i><span>店舗比較（0/3）</span></button>
+            <button id="draw" class="gm-btn gm-btn-outline gm-btn-sm"><i class="fa-solid fa-shuffle" aria-hidden="true"></i>ランダム選択</button>
+            <a href="#stats" class="gm-btn gm-btn-outline gm-btn-sm"><i class="fa-solid fa-chart-column" aria-hidden="true"></i>集計・分析</a>
+            <a href="#presets" class="gm-btn gm-btn-outline gm-btn-sm"><i class="fa-solid fa-layer-group" aria-hidden="true"></i>プリセット</a>
+          </div>
           <div id="active-bar" class="gm-active-bar" hidden>
             <span class="gm-active-label" id="active-label">適用中</span>
             <ul id="active-chips" class="gm-chip-row" aria-labelledby="active-label"></ul>
@@ -332,13 +404,14 @@
                 <div id="map-toolbar" class="gm-map-toolbar" role="group" aria-label="地図の操作">
                   <span id="search-map-radius" class="gm-map-radius"></span>
                 </div>
+                <button class="gm-btn gm-btn-primary gm-btn-sm" id="around" hidden>この周辺を検索</button>
                 <div id="restaurant-map" class="gm-map"></div>
               </div>
               <!-- マーカー選択時の店舗プレビュー（デザイン③） -->
               <div id="map-preview" class="gm-map-preview" role="region" aria-label="選択中の店舗" hidden></div>
             </div>
             <div class="gm-map-caption">
-              <span>円は登録地点からの検索範囲です</span>
+              <span>地図を移動し「この周辺を検索」で一時検索。徒歩時間は直線距離換算です。</span>
               <a class="gm-text-link" href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener noreferrer">地図の問題を報告<span class="visually-hidden">（新しいタブで開く）</span></a>
             </div>
           </div>
@@ -410,7 +483,8 @@
               <dl class="gm-preset-summary">
                 <div><dt><i class="fa-solid fa-location-dot" aria-hidden="true"></i> 地点</dt><dd id="preset-location-name"></dd></div>
                 <div><dt><i class="fa-solid fa-utensils" aria-hidden="true"></i> ジャンル</dt><dd id="preset-genres"></dd></div>
-                <div><dt><i class="fa-solid fa-location-crosshairs" aria-hidden="true"></i> 距離</dt><dd id="preset-radius"></dd></div>
+                <div><dt><i class="fa-solid fa-location-crosshairs" aria-hidden="true"></i> 距離／時間</dt><dd id="preset-radius"></dd></div>
+                <div><dt>ディナー予算</dt><dd id="preset-budget"></dd></div>
                 <div><dt><i class="fa-solid fa-sliders" aria-hidden="true"></i> 詳細条件</dt><dd id="preset-conditions"></dd></div>
               </dl>
               <label id="preset-replace-row" class="gm-check" hidden><input type="checkbox" id="preset-replace" /> 現在の検索条件で上書きする</label>
@@ -435,7 +509,7 @@
       ================================== -->
       <section id="page-settings" class="gm-page" aria-labelledby="settings-title" hidden>
         <div class="gm-page-head">
-          <h1 id="settings-title" class="gm-page-title"><i class="fa-solid fa-gear" aria-hidden="true"></i>設定</h1>
+          <h1 id="settings-title" class="gm-page-title"><i class="fa-solid fa-gear" aria-hidden="true"></i>設定・ヘルプ</h1>
         </div>
 
         <div class="gm-settings-layout">
@@ -525,7 +599,7 @@
 
             <section class="gm-card" aria-labelledby="settings-storage-title">
               <h2 id="settings-storage-title" class="gm-card-title"><i class="fa-solid fa-database" aria-hidden="true"></i> 保存データ</h2>
-              <p>地点・検索条件・お気に入りなどの端末データを管理します。</p>
+              <p>地点・検索条件・プリセットなどの端末データを管理します。</p>
               <div class="gm-data-actions">
                 <button type="button" class="gm-btn gm-btn-primary" id="settings-export"><i class="fa-solid fa-download" aria-hidden="true"></i>バックアップ（JSON）</button>
                 <a href="#restore" class="gm-btn gm-btn-primary"><i class="fa-solid fa-upload" aria-hidden="true"></i>復元</a>
@@ -537,7 +611,9 @@
               <h2 id="other-settings-title" class="gm-card-title"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> ヘルプ・アプリ情報</h2>
               <ul class="gm-menu-list">
                 <li><a href="#help">よくある質問・お問い合わせ<i class="fa-solid fa-chevron-right" aria-hidden="true"></i></a></li>
-                <li><a href="#terms">利用規約<i class="fa-solid fa-chevron-right" aria-hidden="true"></i></a></li>
+                <li><a href="#guide">使い方ガイド<i class="fa-solid fa-chevron-right" aria-hidden="true"></i></a></li>
+                <li><a href="#pwa">ホーム画面に追加・オフライン・更新<i class="fa-solid fa-chevron-right" aria-hidden="true"></i></a></li>
+                <li><a href="#status">お知らせ・サービスステータス<i class="fa-solid fa-chevron-right" aria-hidden="true"></i></a></li>
                 <li><a href="#privacy">プライバシーポリシー<i class="fa-solid fa-chevron-right" aria-hidden="true"></i></a></li>
                 <li><a href="#licenses">ライセンス<i class="fa-solid fa-chevron-right" aria-hidden="true"></i></a></li>
                 <li><a href="#status">エラー・API停止時の案内<i class="fa-solid fa-chevron-right" aria-hidden="true"></i></a></li>
@@ -572,6 +648,11 @@
           <p class="gm-help">
             地点・検索条件・プリセット・設定を書き出します。店舗情報・画像・APIキーは含まれません。<strong>住所や座標が含まれる場合があるため、取り扱いにご注意ください。</strong>
           </p>
+          <fieldset class="gm-backup-selection"><legend class="gm-label">書き出す項目</legend>
+            <label><input id="include-locations" type="checkbox" checked /> 登録地点</label>
+            <label><input id="include-filters" type="checkbox" checked /> 地点別検索条件・プリセット</label>
+            <label><input id="include-settings" type="checkbox" checked /> 表示・更新設定</label>
+          </fieldset>
           <button type="button" id="export-backup" class="gm-btn gm-btn-outline-primary tw-w-full">
             <i class="fa-solid fa-file-export" aria-hidden="true"></i>バックアップを作成
           </button>
@@ -581,6 +662,7 @@
           <h2 id="restore-title" class="gm-card-title">バックアップから復元</h2>
           <div class="tw-grid tw-gap-3">
             <div>
+              <p id="backup-preview" role="status"></p>
               <label for="backup-file" class="gm-label">バックアップファイル（.json、5MBまで）</label>
               <input type="file" id="backup-file" class="gm-input" accept=".json,application/json" />
             </div>
@@ -591,7 +673,7 @@
                 <label><input type="radio" name="import-mode" value="replace" /> すべて上書きする</label>
               </div>
             </fieldset>
-            <button type="button" id="import-backup" class="gm-btn gm-btn-outline-primary tw-w-full">
+            <button type="button" id="import-backup" disabled class="gm-btn gm-btn-outline-primary tw-w-full">
               <i class="fa-solid fa-file-import" aria-hidden="true"></i>内容を確認して復元
             </button>
             <p class="gm-help tw-m-0">ファイルは端末内で検証され、外部には送信されません。エラー時は既存データを変更しません。</p>
@@ -662,18 +744,18 @@
           <details>
             <summary>使い方を知りたい</summary>
             <ol>
-              <li>「登録地点の管理」から、住所・駅名・現在地・地図・緯度経度のいずれかで地点を登録します。</li>
-              <li>ホームで地点を選び「お店を探す」を押すと、半径3km以内のお店を近い順に最大100件、一覧で表示します。</li>
-              <li>「絞り込み」から距離・ジャンル・設備条件を指定できます。よく使う条件はプリセットとして保存できます。</li>
+              <li>「地点管理」でよく使う場所を登録するか、「一時検索」で今回だけの地点を指定します。住所・駅名・現在地・地図・緯度経度のいずれかを選びます。</li>
+              <li>地点を選ぶと半径3km以内のお店を近い順に最大100件取得し、20件ずつ表示します。地図を動かした後は「この周辺を検索」で検索起点を変更できます。</li>
+              <li>「詳細条件」で距離か概算徒歩時間を選び、ジャンル・ディナー予算・設備を指定できます。よく使う条件は登録地点ごとにプリセットとして保存できます。</li>
             </ol>
           </details>
           <details>
             <summary>検索結果に表示されないお店がある</summary>
-            <p>ホットペッパーグルメWebサービスで取得できる店舗のうち、登録地点から近い順に最大100件を表示します。すべての飲食店を網羅するものではありません。周辺に100件を超える店舗がある場合は、遠いお店は表示されません。通信状況などにより想定より少ない件数しか取得できなかった場合は「部分取得」と表示します。</p>
+            <p>ホットペッパーグルメWebサービスで取得できる店舗のうち、検索起点から近い順に最大100件を取得します。すべての飲食店を網羅するものではありません。周辺に100件を超える店舗がある場合は、遠いお店は表示されません。通信状況などにより想定より少ない件数しか取得できなかった場合は「部分取得」と表示します。</p>
           </details>
           <details>
             <summary>徒歩時間はどのように計算していますか</summary>
-            <p>登録地点からの直線距離を分速80mで割り、切り上げた目安です。道路・信号・坂道などは考慮していません。</p>
+            <p>検索起点からの直線距離を分速80mで割り、切り上げた目安です。道路・信号・坂道などは考慮していません。</p>
           </details>
           <details>
             <summary>営業時間や予算は正確ですか</summary>
@@ -704,51 +786,9 @@
             <li>操作の手順</li>
           </ul>
           <p class="gm-help tw-mb-0">
-            登録地点の住所・座標、APIキー、個人を特定できる情報は記載しないでください。セキュリティ上の問題は公開Issueに投稿せず、SECURITY.md の案内に従ってください。
+            登録地点の住所・座標、APIキー、個人を特定できる情報は記載しないでください。セキュリティ上の問題は公開Issueに投稿しないでください。
           </p>
         </section>
-      </section>
-
-      <!-- =================================
-           SCR-22 利用規約
-      ================================== -->
-      <section id="page-terms" class="gm-page gm-page-narrow" aria-labelledby="terms-title" hidden>
-        <div class="gm-page-head">
-          <a href="#settings" class="gm-back-link" aria-label="設定へ戻る">
-            <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
-          </a>
-          <h1 id="terms-title" class="gm-page-title">利用規約</h1>
-        </div>
-        <div id="terms-content" class="gm-card gm-prose">
-          <p class="gm-help">版：1.0.0（公開前の案）／制定：2026年11月25日</p>
-          <h2>第1条（本アプリについて）</h2>
-          <p>グルメマップ（以下「本アプリ」）は、登録した地点の周辺にある飲食店の検索を補助する、非商用のポートフォリオ作品です。ログイン・決済・予約・口コミ機能はありません。</p>
-          <h2>第2条（掲載情報・検索範囲）</h2>
-          <ul>
-            <li>店舗情報はホットペッパーグルメWebサービスから取得できる範囲に限られ、登録地点から近い順に最大100件を表示します。すべての飲食店を網羅しません。</li>
-            <li>営業時間・定休日・平均ディナー予算・設備情報などは提供元の掲載内容であり、正確性・最新性を保証しません。営業中かどうか・臨時休業は判定しません。</li>
-            <li>絞り込み・並び替えは、近い順に取得した最大100件の中で行います。周辺に100件を超える店舗がある場合、101件目以降の店舗は条件に該当しても表示されません。</li>
-            <li>平均予算はディナーの平均予算で、ランチの予算ではありません。</li>
-            <li>徒歩時間は直線距離から計算した目安で、実際の経路とは異なります。</li>
-            <li>表示している取得日時は、提供元から取得した時刻です。キャッシュを利用した場合は元の取得時刻を表示します。</li>
-          </ul>
-          <h2>第3条（サービスの停止・制限）</h2>
-          <p>外部サービスの障害、利用回数の上限到達、メンテナンス等により、予告なく機能の停止・制限・一部取得となる場合があります。無料での継続提供は保証しません。</p>
-          <h2>第4条（禁止事項）</h2>
-          <ul>
-            <li>本アプリや外部サービスに過度な負荷をかける行為、自動化ツールによる大量アクセス</li>
-            <li>取得した店舗情報の大量複製・再配布</li>
-            <li>法令や外部サービスの利用規約に反する行為</li>
-          </ul>
-          <h2>第5条（免責）</h2>
-          <p>本アプリの利用により生じた損害について、開発者は故意または重過失がある場合を除き責任を負いません。外部リンク先（ホットペッパーグルメ、Googleマップ等）の内容は各提供元の責任となります。</p>
-          <h2>第6条（改定）</h2>
-          <p>本規約を改定した場合は、アプリ内で改定内容を示し、改めて同意を確認します。</p>
-          <h3>改定履歴</h3>
-          <ul>
-            <li>1.0.0（2026年11月25日）：初版（公開前の案）</li>
-          </ul>
-        </div>
       </section>
 
       <!-- =================================
@@ -764,15 +804,15 @@
         <div id="privacy-content" class="gm-card gm-prose">
           <p class="gm-help">版：1.0.1（公開前の案）／改定：2026年11月29日</p>
           <h2>1. 端末内に保存する情報</h2>
-          <p>登録地点（名称・座標・住所）、検索条件、プリセット、表示設定、規約への同意日時は、利用者のブラウザ内（LocalStorage）にのみ保存します。運営側のサーバーやスプレッドシートには保存しません。LocalStorageは暗号化された保管庫ではないため、共有端末では利用後に「データ管理」から削除してください。</p>
+          <p>登録地点（名称・座標・住所）、検索条件、プリセット、表示設定は、利用者のブラウザ内（LocalStorage）にのみ保存します。運営側のサーバーやスプレッドシートには保存しません。LocalStorageは暗号化された保管庫ではないため、共有端末では利用後に「データ管理」から削除してください。</p>
           <h2>2. 外部に送信する情報</h2>
           <ul>
             <li><strong>店舗検索時</strong>：選択中の地点の座標を、Google Apps Script（GAS）を経由してホットペッパーグルメWebサービスに送信します。</li>
             <li><strong>住所・駅名検索時</strong>：入力した文字列を、GASを経由してGeoapifyに送信します。</li>
             <li><strong>現在地の取得</strong>：ボタンを押し、端末で許可した場合にのみ一度だけ取得します。継続的な追跡はしません。</li>
             <li><strong>地図表示時</strong>：OpenStreetMapのタイルサーバーに地図画像を要求します。</li>
-            <li><strong>画面表示時</strong>：フォント（Google Fonts）・ライブラリ（jsDelivr）・店舗画像（ホットペッパーグルメ）を各提供元から読み込みます。</li>
-            <li><strong>Googleマップ・共有</strong>：Googleマップには店舗の座標のみ、共有には店舗のURLのみを渡します。登録地点の座標や検索条件は渡しません。</li>
+            <li>通常モードでは店舗画像をホットペッパーグルメから読み込みます。一時検索の地点は登録しない限り、アプリを閉じるか再読み込みすると破棄されます。</li>
+            <li>Google マップで店舗位置を開くと店舗座標を、徒歩経路を確認すると出発地点と店舗の座標を送信します。店舗共有には店名・住所・店舗URLのみを使います。</li>
           </ul>
           <p>各外部サービスにおける通信記録などの取り扱いは、各提供元のポリシーによります。</p>
           <h2>3. 運用ログ</h2>
@@ -810,13 +850,10 @@
             <dt><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a></dt>
             <dd>地図タイル・地図データ（ODbL）。© OpenStreetMap contributors</dd>
             <dt><a href="https://developers.google.com/maps/documentation/urls/get-started" target="_blank" rel="noopener noreferrer">Google Maps URLs</a></dt>
-            <dd>店舗の座標を指定してGoogleマップを開く（店舗座標のみ）</dd>
+            <dd>店舗の位置や検索起点からの徒歩経路をGoogle マップで開く</dd>
             <dt><a href="https://developers.google.com/apps-script" target="_blank" rel="noopener noreferrer">Google Apps Script・Googleスプレッドシート</a></dt>
             <dd>API中継・入力検証・キャッシュ・運用管理</dd>
-            <dt>LINE（共有）</dt>
-            <dd>利用者が「LINEで共有」を選んだ場合のみ、店舗URLをLINEの共有画面に渡します</dd>
-            <dt>Google Fonts・jsDelivr</dt>
-            <dd>フォント・ライブラリの配信（画面表示時に各提供元へ通信が発生します）</dd>
+
           </dl>
         </section>
 
@@ -833,10 +870,7 @@
             <dd>MIT © Tailwind Labs, Inc.（スタンドアロンCLIで事前生成）</dd>
             <dt><a href="https://fontawesome.com/" target="_blank" rel="noopener noreferrer">Font Awesome Free 6.7.2</a></dt>
             <dd>アイコン：CC BY 4.0／フォント：SIL OFL 1.1／コード：MIT © Fonticons, Inc.</dd>
-            <dt><a href="https://fonts.google.com/noto/specimen/Noto+Sans+JP" target="_blank" rel="noopener noreferrer">Noto Sans JP</a>・<a href="https://fonts.google.com/specimen/Inter" target="_blank" rel="noopener noreferrer">Inter</a></dt>
-            <dd>SIL Open Font License 1.1</dd>
-            <dt><a href="https://github.com/kazuhikoarase/qrcode-generator" target="_blank" rel="noopener noreferrer">qrcode-generator 1.4.4</a></dt>
-            <dd>MIT © Kazuhiko Arase（QRコードは株式会社デンソーウェーブの登録商標です）</dd>
+            <dt>Chart.js 4.5.1</dt><dd>MIT © Chart.js Contributors</dd>
           </dl>
         </section>
       </section>
@@ -857,9 +891,7 @@
           </p>
           <dl class="gm-kv">
             <dt>バージョン</dt><dd id="app-version"></dd>
-            <dt>利用規約</dt><dd id="terms-version"></dd>
             <dt>プライバシーポリシー</dt><dd id="privacy-version"></dd>
-            <dt>規約への同意日時</dt><dd id="consent-date"></dd>
             <dt>公開形態</dt><dd>一般公開・非商用ポートフォリオ（公開前の開発・検証段階）</dd>
           </dl>
           <p class="gm-help tw-mb-0">
@@ -872,7 +904,7 @@
     <!-- =====================================
          フッター（提供元クレジット：LEGAL-03／04）
     ====================================== -->
-    <footer class="gm-footer">
+    <footer class="gm-footer"><span class="gm-footer-version">v1.0.1</span>
       <a href="https://webservice.recruit.co.jp/" target="_blank" rel="noopener noreferrer">Powered by ホットペッパーグルメ Webサービス</a>
       <span>画像提供：ホットペッパー グルメ</span>
     </footer>
@@ -883,9 +915,9 @@
     <nav class="gm-bottom-nav" aria-label="メインナビゲーション">
           <a href="#results" data-nav="results"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><span>店舗検索</span></a>
           <a href="#locations" data-nav="locations"><i class="fa-solid fa-location-dot" aria-hidden="true"></i><span>地点管理</span></a>
-          <a href="#favorites" data-nav="favorites"><i class="fa-regular fa-heart" aria-hidden="true"></i><span>お気に入り</span></a>
-          <a href="#settings" data-nav="settings"><i class="fa-solid fa-gear" aria-hidden="true"></i><span>設定</span></a>
+          <a href="#favorites" data-nav="favorites" hidden><i class="fa-regular fa-heart" aria-hidden="true"></i><span>お気に入り</span></a>
           <a href="#presets" data-nav="presets"><i class="fa-solid fa-layer-group" aria-hidden="true"></i><span>プリセット</span></a>
+          <a href="#settings" data-nav="settings"><i class="fa-solid fa-gear" aria-hidden="true"></i><span>設定</span></a>
     </nav>
 
     <div id="toast-container" class="gm-toast-container"></div>
@@ -905,19 +937,18 @@
               <div id="shop-hero"></div>
               <div class="gm-shop-overview">
                 <div class="gm-shop-lead-actions">
+                  <span id="detail-compare"></span>
                   <button type="button" id="shop-favorite" class="gm-heart-btn" hidden></button>
                   <button type="button" id="toggle-share" class="gm-btn gm-btn-outline" aria-expanded="false" aria-controls="shop-share-panel"><i class="fa-solid fa-share-nodes" aria-hidden="true"></i>共有</button>
                 </div>
                 <ul id="shop-genres" class="gm-chip-row" aria-label="ジャンル"></ul>
                 <p id="shop-catch"></p>
                 <ul id="shop-info" class="gm-info-list" aria-label="店舗の概要"></ul>
+                <ul id="shop-basic" class="gm-info-list" aria-label="営業・アクセス"></ul>
               </div>
+              <div id="detail-map" class="gm-map" hidden></div>
             </div>
             <div class="gm-shop-detail-grid">
-              <section class="gm-detail-box">
-                <h3><i class="fa-solid fa-circle-info" aria-hidden="true"></i> 基本情報</h3>
-                <ul id="shop-basic" class="gm-info-list"></ul>
-              </section>
               <section class="gm-detail-box">
                 <h3><i class="fa-solid fa-utensils" aria-hidden="true"></i> 設備・サービス</h3>
                 <ul id="shop-features" class="gm-feature-grid"></ul>
@@ -933,18 +964,12 @@
                   <h3 id="share-title" class="gm-card-title" tabindex="-1"><i class="fa-solid fa-share-nodes" aria-hidden="true"></i> 店舗を共有</h3>
                   <button type="button" id="close-share" class="gm-icon-btn" aria-label="共有を閉じる"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
                 </div>
-                <div id="share-summary" class="gm-share-summary"></div>
+                <div id="share-summary" class="gm-share-summary"></div><p class="gm-notice">共有するのは店舗URL・店名・住所です。検索起点は含めません。</p>
                 <ul class="gm-share-list">
                   <li><button type="button" id="share-copy" class="gm-btn gm-btn-primary"><i class="fa-solid fa-link" aria-hidden="true"></i>店舗URLをコピー</button></li>
                   <li><button type="button" id="share-native" class="gm-btn gm-btn-outline"><i class="fa-solid fa-share-nodes" aria-hidden="true"></i>端末で共有</button></li>
-                  <li><button type="button" id="share-line" class="gm-btn gm-btn-ghost"><i class="fa-brands fa-line" aria-hidden="true"></i>LINEで共有<span class="visually-hidden">（新しいタブで開く）</span></button></li>
-                  <li><button type="button" id="share-qr" class="gm-btn gm-btn-ghost" aria-expanded="false" aria-controls="share-qr-area"><i class="fa-solid fa-qrcode" aria-hidden="true"></i>QRコード</button></li>
                 </ul>
-                <p class="gm-notice"><i class="fa-solid fa-circle-info" aria-hidden="true"></i>登録地点の情報は共有されません</p>
-                <div id="share-qr-area" class="gm-qr-area" hidden>
-                  <img id="share-qr-image" alt="" width="200" height="200" />
-                  <p class="gm-help tw-m-0">カメラで読み取ると、ホットペッパーグルメの店舗ページを開けます。</p>
-                </div>
+
                 <div id="share-url-field" hidden>
                   <label for="share-url" class="gm-label">店舗リンク（選択してコピーしてください）</label>
                   <input type="url" id="share-url" class="gm-input" readonly />
@@ -980,8 +1005,14 @@
           </section>
 
           <fieldset class="gm-filter-section">
-            <legend class="gm-filter-title"><i class="fa-solid fa-location-dot" aria-hidden="true"></i>距離</legend>
+            <legend class="gm-filter-title"><i class="fa-solid fa-location-dot" aria-hidden="true"></i>距離・概算徒歩時間</legend>
             <div class="gm-filter-radii">
+              <input type="radio" name="range-mode" class="btn-check" id="range-distance" value="distance" /><label for="range-distance">距離</label>
+              <input type="radio" name="range-mode" class="btn-check" id="range-walk" value="walk" /><label for="range-walk">概算徒歩時間</label>
+            </div>
+            <div class="gm-filter-radii" id="walk-options"></div>
+            <p id="walk-description" class="gm-help"></p>
+            <div class="gm-filter-radii" id="distance-options">
               <input class="btn-check" type="radio" name="filter-radius" id="filter-radius-0" value="300" /><label for="filter-radius-0">300m</label>
               <input class="btn-check" type="radio" name="filter-radius" id="filter-radius-1" value="500" /><label for="filter-radius-1">500m</label>
               <input class="btn-check" type="radio" name="filter-radius" id="filter-radius-2" value="1000" /><label for="filter-radius-2">1km</label>
@@ -1005,6 +1036,11 @@
             <p id="genre-note" class="gm-filter-warning" role="status"></p>
           </fieldset>
 
+          <fieldset class="gm-filter-section">
+            <legend class="gm-filter-title">ディナー予算（掲載情報・複数選択 OR）</legend>
+            <p class="gm-help">取得済み店舗の予算区分です。ランチ料金とは異なります。</p>
+            <div id="budget-options" class="gm-toggle-chips"></div>
+          </fieldset>
           <fieldset class="gm-filter-section">
             <legend class="gm-filter-title"><i class="fa-solid fa-store" aria-hidden="true"></i>設備・サービス</legend>
             <div class="gm-filter-subhead">
@@ -1093,7 +1129,7 @@
 
               <!-- 現在地 -->
               <div id="panel-gps" class="gm-method-panel" hidden>
-                <p class="tw-mb-2">ボタンを押したときに一度だけ現在地を取得します。位置情報を継続して追跡することはありません。</p>
+                <p class="tw-mb-2">近くの店舗を探すため、端末の許可後に一度だけ現在地を取得します。検索時に座標をGAS経由でホットペッパーへ送信し、地図表示にはOpenStreetMapを使います。許可しない場合は住所・駅名・座標・地図を選択できます。</p>
                 <button type="button" id="use-gps" class="gm-btn gm-btn-outline-primary">
                   <i class="fa-solid fa-location-crosshairs" aria-hidden="true"></i>現在地を取得
                 </button>
@@ -1128,6 +1164,7 @@
                     <label for="longitude" class="gm-label">経度</label>
                     <input type="number" id="longitude" class="gm-input" step="any" inputmode="decimal" required aria-describedby="coord-error" />
                   </div>
+                  <button type="button" class="gm-btn gm-btn-outline gm-btn-sm" id="preview-coords"><i class="fa-solid fa-map" aria-hidden="true"></i>地図で確認</button>
                   <p id="coord-error" class="gm-error-text" hidden></p>
                   <p id="location-address" class="gm-help tw-m-0"></p>
                 </div>
@@ -1140,6 +1177,7 @@
               <p id="location-message" class="gm-help tw-m-0" role="status" aria-live="polite"></p>
 
               <div class="gm-editor-actions">
+                <button type="button" class="gm-btn gm-btn-outline-primary" id="temp-register" hidden>地点として登録</button>
                 <button type="submit" class="gm-btn gm-btn-primary" id="save-location"><i class="fa-solid fa-location-dot" aria-hidden="true"></i>登録する</button>
                 <button type="button" class="gm-btn gm-btn-outline" data-bs-dismiss="modal">キャンセル</button>
               </div>
@@ -1149,37 +1187,18 @@
       </div>
     </div>
 
-    <!-- =====================================
-         SCR-01 初回利用案内・規約同意
-    ====================================== -->
-    <div class="modal gm-modal" id="consent-modal" tabindex="-1" aria-labelledby="consent-heading" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
-      <div class="modal-dialog modal-dialog-scrollable">
-        <div class="modal-content">
-          <div class="modal-body gm-onboarding">
-            <img class="gm-onboarding-art" src="./assets/images/onboarding-town.png" alt="" width="614" height="183" />
-            <h1 id="consent-heading" tabindex="-1">近くのお店を、かんたんに。</h1>
-            <ul class="gm-onboarding-steps">
-              <li><i class="fa-solid fa-location-dot" aria-hidden="true"></i><div><strong>地点を登録</strong><span>よく行く駅やエリアを登録</span></div></li>
-              <li><i class="fa-solid fa-utensils" aria-hidden="true"></i><div><strong>お店を探す</strong><span>ジャンルや条件でお店を見つける</span></div></li>
-              <li><i class="fa-regular fa-map" aria-hidden="true"></i><div><strong>地図で確認</strong><span>登録した地点の近くのお店を地図でチェック</span></div></li>
-            </ul>
-            <p class="gm-notice gm-onboarding-note"><i class="fa-solid fa-laptop" aria-hidden="true"></i>ログイン不要・端末内に設定を保存</p>
-            <label class="gm-agreement" for="consent-checkbox">
-              <input class="form-check-input" type="checkbox" id="consent-checkbox" />
-              <span>利用規約とプライバシーポリシーを確認し、同意します</span>
-            </label>
-            <div class="gm-legal-links">
-              <button type="button" class="gm-text-link" data-consent-legal="terms" aria-expanded="false" aria-controls="consent-terms">利用規約</button>
-              <button type="button" class="gm-text-link" data-consent-legal="privacy" aria-expanded="false" aria-controls="consent-privacy">プライバシーポリシー</button>
-            </div>
-            <div id="consent-terms" class="gm-prose gm-onboarding-legal" hidden></div>
-            <div id="consent-privacy" class="gm-prose gm-onboarding-legal" hidden></div>
-            <button type="button" id="accept-consent" class="gm-btn gm-btn-primary gm-btn-lg" disabled><i class="fa-solid fa-utensils" aria-hidden="true"></i>はじめる</button>
-            <p class="gm-onboarding-privacy"><i class="fa-solid fa-location-dot" aria-hidden="true"></i>位置情報は必要なときだけ利用します</p>
-          </div>
-        </div>
+    <dialog id="random-dialog" aria-labelledby="random-title">
+      <div class="gm-page-head">
+        <h2 id="random-title" class="gm-card-title"><i class="fa-solid fa-shuffle" aria-hidden="true"></i> ランダム店舗選択</h2>
+        <button type="button" class="gm-icon-btn" id="close-random" aria-label="閉じる">×</button>
       </div>
-    </div>
+      <div id="random-choice" aria-live="polite"></div>
+      <div class="gm-two">
+        <button class="gm-btn gm-btn-outline-primary" id="redraw">もう一度選ぶ</button>
+        <button class="gm-btn gm-btn-primary" id="random-detail">店舗詳細</button>
+      </div>
+      <p class="gm-notice" id="draw-note"></p>
+    </dialog>
 
     <!-- =====================================
          確認ダイアログ

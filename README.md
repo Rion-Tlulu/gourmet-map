@@ -8,18 +8,12 @@
 ![Google Sheets](https://img.shields.io/badge/Google_Sheets-34A853?logo=googlesheets&logoColor=white)
 ![GitHub Pages](https://img.shields.io/badge/GitHub_Pages-222222?logo=githubpages&logoColor=white)
 
-<!-- メインビジュアル -->
-
-<p align="center">
-  <img src="docs/screenshot/main_visual.png" alt="グルメマップのメインビジュアル" width="100%">
-</p>
-
 ## 01. システム概要
 
 Google Apps Script（GAS）・Googleスプレッドシート・
 GitHub Pagesを使用して個人開発した飲食店検索Webアプリです。
 
-ホットペッパーグルメAPIを活用し、登録した地点から
+ホットペッパーグルメAPIを活用し、登録した地点や一時検索地点から
 半径3km以内の飲食店を近い順に最大100件取得します。
 
 店舗情報の確認、検索条件の絞り込み、地点管理、
@@ -32,7 +26,7 @@ GitHub Pagesを使用して個人開発した飲食店検索Webアプリです�
 | 開発開始日 | 2026年11月25日                 |
 | 開発目的   | 就職活動用ポートフォリオ       |
 | 対象利用者 | 周辺の飲食店を探している利用者 |
-| 検索範囲   | 登録地点から半径3km以内        |
+| 検索範囲   | 指定地点から半径3km以内        |
 | 最大取得数 | 100件                          |
 | 公開環境   | GitHub Pages                   |
 
@@ -52,96 +46,30 @@ Webアプリを制作したいと考え、開発しました。
 UI・UX・UD・アクセシビリティを意識した画面設計と、
 安全性・保守性に配慮したシステム開発を目的としています。
 
-## 03. 画面イメージ
+## 03. デモを試す
 
-### 店舗検索・一覧画面
+プロジェクト直下で次のコマンドを実行し、[ローカルのグルメマップ](http://localhost:8000/) を開きます。
 
-<p align="center">
-  <img src="docs/screenshot/restaurant_search_list.png" alt="店舗検索・一覧画面" width="100%">
-</p>
+```powershell
+python -m http.server 8000 --bind 127.0.0.1
+```
 
-登録地点周辺の飲食店を一覧と地図で確認できます。
+初回は「デモで試す（架空データ）」を選びます。36店舗のうち最初の20件が表示されます。
+絞り込み、比較、抽選、地図の移動、集計をAPIキーなしで確認できます。
+デモ中はGPS・共有・外部API・外部地図・店舗の自動更新を停止します。
+「通常に戻る」でデモの変更は破棄されます。
 
-### 店舗詳細画面
-
-<p align="center">
-  <img src="docs/screenshot/restaurant_details.png" alt="店舗詳細画面" width="100%">
-</p>
-
-営業時間・定休日・予算・設備などの店舗情報を確認できます。
-
-### 検索条件・絞り込み画面
-
-<p align="center">
-  <img src="docs/screenshot/search_criteria_filters.png" alt="検索条件・絞り込み画面" width="100%">
-</p>
-
-距離・ジャンル・設備などの条件を指定できます。
-
-<details>
-<summary>その他の画面イメージを見る</summary>
-
-### 初回利用案内・規約画面
-
-<p align="center">
-  <img src="docs/screenshot/getting_started_terms_of_use.png" alt="初回利用案内・規約画面" width="100%">
-</p>
-
-### 店舗地図画面
-
-<p align="center">
-  <img src="docs/screenshot/restaurant_map.png" alt="店舗地図画面" width="100%">
-</p>
-
-### 地点管理画面
-
-<p align="center">
-  <img src="docs/screenshot/location_management.png" alt="地点管理画面" width="100%">
-</p>
-
-### 地点登録・編集画面
-
-<p align="center">
-  <img src="docs/screenshot/location_add_edit.png" alt="地点登録・編集画面" width="100%">
-</p>
-
-### 検索プリセット画面
-
-<p align="center">
-  <img src="docs/screenshot/search_presets.png" alt="検索プリセット画面" width="100%">
-</p>
-
-### お気に入り・店舗共有画面
-
-<p align="center">
-  <img src="docs/screenshot/restaurant_favorites.png" alt="お気に入り・店舗共有画面のデザイン案" width="100%">
-</p>
-
-※お気に入り機能は外部サービスの利用条件確認まで無効としています。
-
-### 設定・ヘルプ画面
-
-<p align="center">
-  <img src="docs/screenshot/settings_help.png" alt="設定・ヘルプ画面" width="100%">
-</p>
-
-</details>
-
-PC・タブレット・スマートフォンに対応した
-レスポンシブデザインを採用しています。
-
-※掲載画像は架空の店舗を使用した開発時の画面デザインイメージです。
-実際の画面や提供機能とは一部異なる場合があります。
+![架空の店舗と地図を表示したデモ画面](docs/demo.png)
 
 ## 04. 主な機能
 
 | 機能           | 内容                                        |
 | -------------- | ------------------------------------------- |
 | 店舗検索       | 半径3km以内の店舗を近い順に最大100件取得    |
-| 店舗詳細       | 営業時間・予算・設備など25項目の店舗情報    |
-| 絞り込み       | 店名・距離・ジャンル・設備条件              |
+| 店舗詳細       | 営業時間・予算・設備の掲載情報、店舗位置と徒歩経路への個別リンク    |
+| 絞り込み       | 店名・距離または概算徒歩時間・ジャンル・ディナー予算・設備条件              |
 | 並び替え       | 距離順・店名順                              |
-| 地図表示       | 店舗位置・検索範囲の可視化                  |
+| 地図表示       | 店舗位置・検索範囲の可視化、地図中心からの一時検索                  |
 | 地点管理       | 地点の登録・編集・削除・切替                |
 | 地点登録       | 住所・駅名・GPS・緯度経度・地図の5方式      |
 | 店舗共有       | 店舗URLのコピー・端末による共有             |
@@ -149,7 +77,9 @@ PC・タブレット・スマートフォンに対応した
 | 自動更新       | 設定した間隔での店舗情報更新                |
 | 表示設定       | 外観・文字サイズ・コントラスト              |
 | データ管理     | JSONバックアップ・復元・初期化              |
-| ヘルプ         | FAQ・利用規約・お知らせ・システムステータス |
+| ヘルプ         | FAQ・プライバシーポリシー・お知らせ・システムステータス |
+
+比較は2〜3件の店舗が対象です。抽選とグラフ・数値表の集計には、まだ一覧に表示していない分を含め、現在の絞り込みに合致した全店舗を使います。
 
 ## 05. 使用技術
 
@@ -165,7 +95,8 @@ PC・タブレット・スマートフォンに対応した
 | 外部地図リンク    | Google Maps URLs                       |
 | データ保存        | LocalStorage / JSON                    |
 | アイコン          | Font Awesome Free                      |
-| フォント          | Google Fonts                           |
+| 集計・表示        | Chart.js 4.5.1・システムフォント |
+| オフライン起動    | Web App Manifest・Service Worker |
 | ホスティング      | GitHub Pages                           |
 | 品質管理          | GitHub Actions / Dependabot / Gitleaks |
 | バージョン管理    | Git / GitHub                           |
@@ -219,25 +150,20 @@ flowchart TD
 - Gitleaksによる機密情報検査
 - Dependabotによる依存関係の管理
 
-## 07. テスト・品質管理
+## 07. 動作確認・品質管理
 
-| 検証項目                 | 結果                              | 検証日     |
-| ------------------------ | --------------------------------- | ---------- |
-| 自動テスト               | 57件すべて成功（旧版）            | 2026/11/26 |
-| アクセシビリティ自動検査 | 32画面・状態で検出違反0件（旧版） | 2026/11/26 |
-| ブラウザ簡易テスト       | 28件すべて成功                    | 2026/12/01 |
-| 実データでの画面検証     | Microsoft Edge                    | 2026/12/01 |
-| 店舗一覧の表示検証       | 390・768・960・1440px             | 2026/12/01 |
-| 横はみ出し・JSエラー     | 上記画面幅で検出0件               | 2026/12/01 |
-| CSS再生成・Manifest検証  | 実施済み                          | 2026/12/01 |
+GitHub Actions で JavaScript・GAS の構文、CSS の再生成結果、秘密情報の混入を確認します。
+画面操作と実環境での確認項目は [引き継ぎ資料](docs/HANDOVER.md) を参照してください。
 
-v1.0.1改修後のNode.js自動テストおよびCIの再実行、
-Safari・スマートフォン実機・スクリーンリーダーによる検証、
-WCAG 2.2 AAへの適合確認は今後の課題です。
+CSSを変更した場合は、Tailwind CSS スタンドアロンCLI v3.4.17 を使ってプロジェクト直下で再生成します。
+
+```bash
+tailwindcss -c tailwind/tailwind.config.js -i tailwind/input.css -o css/app.css --minify
+```
 
 ## 08. セットアップ
 
-### 必要環境
+### 必要環境（通常検索と公開用）
 
 - Googleアカウント
 - Google Apps Script
@@ -246,7 +172,7 @@ WCAG 2.2 AAへの適合確認は今後の課題です。
 - Geoapify APIキー
 - Git
 - Webブラウザ
-- Node.js 22以上（自動テスト時）
+- Node.js 22以上（ローカルでの構文確認時）
 - Tailwind CSSスタンドアロンCLI v3.4.17（CSS再生成時）
 
 ### リポジトリの取得
@@ -295,7 +221,9 @@ GASをWebアプリとしてデプロイします。
 | 実行ユーザー           | 自分 |
 | アクセスできるユーザー | 全員 |
 
-発行されたWebアプリURLをフロントエンドに設定します。
+発行されたWebアプリURLを `js/config.js` の `GAS_URL` に設定します。
+既存環境では、予算区分・設備の追加項目を返せるようにGASを更新してからフロントエンドを反映します。
+静的ファイルを変更して公開する際は `sw.js` の `VERSION` を更新し、ファイルの増減を `FILES` に反映してください。
 
 ### GitHub Pagesの設定
 
@@ -326,7 +254,8 @@ GASをWebアプリとしてデプロイします。
 - [Leaflet](https://leafletjs.com/)
 - [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
 
-画像提供：ホットペッパー グルメ（実際のAPI提供画像）
+通常検索の店舗画像はホットペッパー グルメ提供です。ガイドの挿絵・デモ用の料理画像は提供された v1.0.1 の画面デザインから使用しています。
+同梱ライブラリのライセンスは `assets/vendor/` の各配布物にあります。
 
 ## [Contributors](https://github.com/Rion-Tlulu/gourmet-map/graphs/contributors)
 
@@ -334,4 +263,4 @@ GASをWebアプリとしてデプロイします。
   <img src="https://github.com/Rion-Tlulu.png?size=64" width="48" style="border-radius:50%;" alt="Rion-Tlulu">
 </a>
 
-[**Rion-Tlulu**](https://github.com/Rion-Tlulu)
+[**Rion-Tlulu**](https://github.com/Rion-Tlulu/gourmet-map/commits?author=Rion-Tlulu)

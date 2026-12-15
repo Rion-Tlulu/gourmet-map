@@ -1,12 +1,12 @@
 {
   "name": "グルメマップ",
   "short_name": "グルメマップ",
-  "description": "登録した地点から半径3km以内のお店を探せる、ログイン不要のグルメ検索Webアプリ。",
+  "description": "登録地点や一時検索地点から半径3km以内のお店を検索・比較。架空の店舗でオフラインでも試せます。",
   "lang": "ja",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f7f3ed",
+  "background_color": "#fff8ef",
   "theme_color": "#9d381a",
   "icons": [
     { "src": "assets/images/favicon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },

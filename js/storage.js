@@ -1,7 +1,7 @@
 /**
  * 端末内データの保存・検証（LocalStorage。キーは Config.STORAGE_KEY）
  *
- * - 地点・検索条件・プリセット・設定・同意情報・（有効時のみ）お気に入りIDを保存する。
+ * - 地点・検索条件・プリセット・設定・（有効時のみ）お気に入りIDを保存する。
  * - 読み書きのたびに validateData で許可リスト方式の検証を行い、不正な値は保存しない。
  * - 保存形式を変える場合は Config.SCHEMA_VERSION を上げ、MIGRATIONS に移行処理を追加する。
  * - エラーは Error("ERR_*") で通知し、画面側（app.js）がメッセージに変換する。
@@ -24,6 +24,7 @@
     "child",
     "freeFood",
     "softDrinkPlan",
+    "tatami", "horigotatsu", "pet", "english", "openAir",
   ]);
 
   const SORT_OPTIONS = Object.freeze([
@@ -67,6 +68,9 @@
     return {
       keyword: "",
       radiusM: C.MAX_RADIUS_M,
+      rangeMode: "distance",
+      walkMinutes: 0,
+      budgets: [],
       genreNames: null,
       conditions: [],
       sort: "distanceAsc",
@@ -94,7 +98,6 @@
       favorites: [],
       presets: [],
       lastFilters: {},
-      consent: null,
     };
   }
 
@@ -151,6 +154,15 @@
     ensure(validString(input.keyword, 150));
 
     ensure(C.DISTANCE_OPTIONS.includes(input.radiusM));
+    ensure(["distance", "walk"].includes(input.rangeMode));
+    ensure(C.WALK_OPTIONS.includes(input.walkMinutes));
+    ensure(Array.isArray(input.budgets) && input.budgets.length <= 100);
+    const budgets = new Map();
+    for (const item of input.budgets) {
+      ensure(item && validString(item.code, 30) && item.code.trim());
+      ensure(validString(item.name, 100) && item.name.trim());
+      budgets.set(item.code, { code: item.code, name: item.name });
+    }
 
     ensure(
       input.genreNames === null ||
@@ -171,6 +183,9 @@
     return {
       keyword: input.keyword,
       radiusM: input.radiusM,
+      rangeMode: input.rangeMode,
+      walkMinutes: input.walkMinutes,
+      budgets: [...budgets.values()],
 
       genreNames:
         input.genreNames === null ? null : [...new Set(input.genreNames)],
@@ -189,7 +204,22 @@
 
   // 旧バージョン → 次のバージョンへの変換を登録する
   // 例：MIGRATIONS[1] = (data) => ({ ...data, schemaVersion: 2 })
-  const MIGRATIONS = Object.freeze({});
+  const MIGRATIONS = Object.freeze({
+    1(data) {
+      const upgrade = (filters) => ({
+        ...filters, rangeMode: "distance", walkMinutes: 0, budgets: [],
+      });
+      ensure(Array.isArray(data.presets) && data.lastFilters &&
+        typeof data.lastFilters === "object" && !Array.isArray(data.lastFilters));
+      return {
+        ...data, schemaVersion: 2,
+        presets: data.presets.map((p) => ({ ...p, filters: upgrade(p.filters) })),
+        lastFilters: Object.fromEntries(Object.entries(data.lastFilters).map(
+          ([id, filters]) => [id, upgrade(filters)],
+        )),
+      };
+    },
+  });
 
   function migrate(input) {
     ensure(input && typeof input === "object" && !Array.isArray(input));
@@ -343,26 +373,18 @@
       output.lastFilters[id] = cleanFilters(filters);
     }
 
-    if (input.consent) {
-      ensure(validString(input.consent.termsVersion, 30));
-
-      ensure(validString(input.consent.privacyVersion, 30));
-
-      ensure(validDate(input.consent.acceptedAt));
-
-      output.consent = {
-        termsVersion: input.consent.termsVersion,
-        privacyVersion: input.consent.privacyVersion,
-        acceptedAt: input.consent.acceptedAt,
-      };
-    }
-
     return output;
   }
 
   /* ====================================
        06. 保存・読み込み
     ==================================== */
+
+  // デモの変更はメモリ内だけで完結する。終了時に通常データを再読込する。
+  let demoData = null;
+  function setDemo(data) {
+    demoData = data ? validateData(data) : null;
+  }
 
   let cachedRaw = null;
   let cachedData = null;
@@ -375,7 +397,9 @@
 
   function storage() {
     try {
-      return window.localStorage;
+      const store = window.localStorage;
+      if (!store) throw storageError("ERR_STORAGE_UNAVAILABLE");
+      return store;
     } catch {
       throw storageError("ERR_STORAGE_UNAVAILABLE");
     }
@@ -396,7 +420,20 @@
     }
   }
 
+  // 読み取りを拒否された環境でも、ガイド・デモ・一時検索は利用可能にする。
+  // 不正な保存データや書き込み時の例外は握りつぶさない。
+  let readBlocked = false;
+  function allowReadFallback() {
+    try {
+      storage().getItem(C.STORAGE_KEY);
+    } catch {
+      readBlocked = true;
+    }
+  }
+
   function load() {
+    if (demoData) return clone(demoData);
+    if (readBlocked) return defaultData();
     let raw;
 
     try {
@@ -418,7 +455,11 @@
         throw storageError();
       }
 
-      cachedData = validateData(parsed);
+      const validated = validateData(parsed);
+      if (parsed.schemaVersion !== C.SCHEMA_VERSION || Object.hasOwn(parsed, "consent")) {
+        return save(validated);
+      }
+      cachedData = validated;
       cachedRaw = raw;
     }
 
@@ -428,6 +469,11 @@
   function save(data) {
     const validated = validateData(data);
 
+    if (demoData) {
+      demoData = validated;
+      return clone(validated);
+    }
+    ensure(!readBlocked, "ERR_STORAGE_UNAVAILABLE");
     const raw = JSON.stringify(validated);
 
     try {
@@ -446,6 +492,7 @@
   }
 
   function getStorageSize() {
+    if (demoData) return 0;
     try {
       const raw = storage().getItem(C.STORAGE_KEY) || "";
 
@@ -458,6 +505,8 @@
 
   // アプリ専用キーのみ削除（同一オリジンの他データは消さない）
   function clear() {
+    ensure(!demoData, "ERR_DISABLED");
+    ensure(!readBlocked, "ERR_STORAGE_UNAVAILABLE");
     cachedRaw = null;
     cachedData = null;
 
@@ -466,35 +515,6 @@
     } catch {
       throw storageError("ERR_STORAGE_UNAVAILABLE");
     }
-  }
-
-  /* ====================================
-       07. 利用規約
-    ==================================== */
-
-  function hasConsent() {
-    try {
-      const consent = load().consent;
-
-      return (
-        consent?.termsVersion === C.TERMS_VERSION &&
-        consent?.privacyVersion === C.PRIVACY_VERSION
-      );
-    } catch {
-      return false;
-    }
-  }
-
-  function acceptConsent() {
-    const data = load();
-
-    data.consent = {
-      termsVersion: C.TERMS_VERSION,
-      privacyVersion: C.PRIVACY_VERSION,
-      acceptedAt: new Date().toISOString(),
-    };
-
-    save(data);
   }
 
   /* ====================================
@@ -764,22 +784,30 @@
        13. バックアップ（DATA-03／DATA-04）
     ==================================== */
 
-  function createBackup() {
+  function createBackup({ locations = true, filters = true, settings = true } = {}) {
+    ensure(!demoData && (locations || settings), "ERR_DISABLED");
     const data = load();
+    if (!locations) {
+      data.locations = [];
+      data.appSettings.activeLocationId = null;
+    }
+    if (!locations || !filters) {
+      data.presets = [];
+      data.lastFilters = {};
+    }
+    if (!settings) data.appSettings = { ...defaultSettings(), activeLocationId: data.appSettings.activeLocationId };
 
-    // 同意情報は端末ごとに取得するため移行しない
     // 店舗データ・画像・APIキー・内部ログは保存していないため含まれない
     return {
       app: BACKUP_APP_ID,
       exportedAt: new Date().toISOString(),
       appVersion: C.APP_VERSION,
       ...data,
-      consent: null,
     };
   }
 
-  function exportBackup() {
-    const backup = createBackup();
+  function exportBackup(options) {
+    const backup = createBackup(options);
 
     const blob = new Blob([JSON.stringify(backup, null, 2)], {
       type: "application/json",
@@ -851,10 +879,10 @@
   }
 
   function applyBackup(input, mode) {
+    ensure(!demoData && ["merge", "replace"].includes(mode), "ERR_INPUT");
+    input = validateData(input);
     const current = load();
 
-    // 同意情報は現在の端末のものを維持
-    input.consent = current.consent;
 
     if (mode === "replace") {
       save(input);
@@ -973,6 +1001,8 @@
     ==================================== */
 
   GM.Storage = Object.freeze({
+    setDemo,
+    isDemo: () => Boolean(demoData),
     CONDITION_KEYS,
     SORT_OPTIONS,
 
@@ -986,13 +1016,12 @@
     validShopId,
 
     isAvailable,
+    allowReadFallback,
     load,
     save,
     clear,
     getStorageSize,
 
-    hasConsent,
-    acceptConsent,
 
     getLocations,
     getActiveLocation,

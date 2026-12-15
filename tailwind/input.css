@@ -1104,24 +1104,6 @@
     @apply tw-bg-accent;
   }
 
-  .gm-share-icon {
-    @apply tw-grid tw-h-9 tw-w-9 tw-place-items-center tw-rounded-full tw-bg-accent tw-text-primary;
-  }
-
-  .gm-share-line {
-    background: #06c755;
-    color: #ffffff;
-  }
-
-  .gm-qr-area {
-    @apply tw-mt-3 tw-flex tw-flex-col tw-items-center tw-gap-2 tw-text-center;
-  }
-
-  .gm-qr-area img {
-    @apply tw-rounded-lg tw-bg-white tw-p-2;
-    image-rendering: pixelated;
-  }
-
   .gm-dialog-footer {
     @apply tw-grid tw-grid-cols-2 tw-gap-2;
     justify-content: stretch;
@@ -1249,70 +1231,6 @@
 
   .gm-candidate-icon {
     @apply tw-mt-1 tw-text-primary;
-  }
-
-  /* 初回案内 */
-  .gm-onboarding {
-    @apply tw-px-5 tw-pt-6 tw-text-center;
-  }
-
-  .gm-step h3 {
-    @apply tw-mb-2 tw-text-xl tw-font-extrabold;
-  }
-
-  .gm-step-art {
-    @apply tw-mx-auto tw-mb-4 tw-grid tw-h-28 tw-w-28 tw-place-items-center tw-rounded-full tw-text-5xl tw-text-primary;
-    background: var(--gm-hero-bg);
-  }
-
-  .gm-step-art-wide {
-    @apply tw-block tw-h-auto tw-w-full tw-max-w-xs tw-overflow-hidden tw-rounded-3xl tw-p-0;
-    box-shadow: var(--gm-shadow-lg);
-  }
-
-  .gm-step-art-wide img {
-    @apply tw-block tw-h-auto tw-w-full tw-object-cover;
-    aspect-ratio: 4 / 3;
-  }
-
-  .gm-consent-points {
-    @apply tw-mb-3 tw-grid tw-gap-1.5 tw-pl-5 tw-text-left tw-text-sm;
-  }
-
-  .gm-consent-details {
-    @apply tw-mb-2 tw-rounded-xl tw-border tw-border-solid tw-border-line tw-px-3 tw-text-left;
-  }
-
-  .gm-consent-details summary {
-    @apply tw-flex tw-min-h-[44px] tw-cursor-pointer tw-items-center tw-font-bold tw-text-primary;
-  }
-
-  .gm-consent-details > div {
-    @apply tw-pb-3 tw-text-sm;
-    max-height: 16rem;
-    overflow-y: auto;
-  }
-
-  .gm-step-dots {
-    @apply tw-mx-0 tw-mb-0 tw-mt-5 tw-flex tw-list-none tw-justify-center tw-gap-2 tw-p-0;
-  }
-
-  .gm-step-dots li {
-    @apply tw-h-2.5 tw-w-2.5 tw-rounded-full tw-bg-line-strong;
-  }
-
-  .gm-step-dots li.is-active {
-    @apply tw-w-6 tw-bg-primary;
-  }
-
-  .gm-onboarding-footer {
-    @apply tw-grid tw-grid-cols-1 tw-gap-2 tw-border-0;
-    /* Bootstrap の .modal-footer（justify-content: flex-end）を打ち消す */
-    justify-content: stretch;
-  }
-
-  .gm-onboarding-footer > * {
-    @apply tw-m-0;
   }
 
   /* =========================
@@ -1925,7 +1843,7 @@ html[data-theme="dark"] .form-switch .form-check-input:checked {
   font-size: 15px;
 }
 
-.gm-marker > i {
+.gm-marker > i, .gm-marker > strong {
   transform: rotate(45deg);
 }
 
@@ -2336,7 +2254,7 @@ body { line-height: 1.5; }
 }
 .gm-brand-icon i { transform: rotate(45deg); font-size: 1.3rem; }
 .gm-brand-title { position: relative; color: var(--gm-text); font-size: clamp(1.3rem, 2.3vw, 1.9rem); letter-spacing: 0; }
-.gm-brand-title::after, .gm-onboarding h1::after {
+.gm-brand-title::after {
   content: "";
   position: absolute;
   right: -0.28rem;
@@ -2529,7 +2447,7 @@ body { line-height: 1.5; }
 #shop-info li > div {
   display: grid;
   flex: 1;
-  grid-template-columns: 4.7em minmax(0, 1fr);
+  grid-template-columns: 7em minmax(0, 1fr);
   column-gap: 0.36rem;
 }
 #shop-info .gm-info-label { font-size: 0.85rem; }
@@ -2742,11 +2660,6 @@ body { line-height: 1.5; }
   .gm-header-inner { justify-content: space-between; }
   .gm-district-inner { padding-inline-start: 18.7rem; }
   .gm-district-inner > .dropdown { flex: 0 1 14rem; }
-  html[data-theme="light"]:not([data-contrast="high"]) .gm-district-inner {
-    background: url("../assets/images/district-shop.png") left 1rem bottom / 16rem auto no-repeat,
-      url("../assets/images/district-town.png") right 1rem bottom / 13rem auto no-repeat;
-    background-blend-mode: multiply;
-  }
   .gm-results-meta { gap: 0.4rem 0.75rem; }
   .gm-results-layout:has(#map-panel:not([hidden])) { grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); }
   #page-results.is-map-view .gm-results-layout:has(#map-panel:not([hidden])) { grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.2fr); }
@@ -2779,11 +2692,8 @@ body { line-height: 1.5; }
   .gm-district-inner { min-block-size: 0; padding-inline: 0.15rem 0.7rem; }
   .gm-district-link { display: none; }
   .gm-location-pill { padding-inline: 0.65rem; }
-  body.gm-needs-consent .gm-header,
   body:has(:is(#location-modal, #shop-modal).show) .gm-header { display: block; }
-  body.gm-needs-consent .gm-header-inner,
   body:has(:is(#location-modal, #shop-modal).show) .gm-header-inner { justify-content: center; }
-  body.gm-needs-consent .gm-brand-title,
   body:has(:is(#location-modal, #shop-modal).show) .gm-brand-title { font-size: 1.3rem; }
   .gm-global-alerts:has(> :not([hidden])) { margin-bottom: 0.55rem; }
   .gm-results-meta { font-size: 0.8125rem; }
@@ -3062,76 +2972,6 @@ body:has(#location-modal.show) .gm-main { visibility: hidden; }
 .gm-editor-actions > :first-child { flex: 1; }
 #candidate-title { margin-top: 0.5rem; }
 
-/* 初回案内 */
-body.gm-needs-consent .gm-district,
-body.gm-needs-consent .gm-desktop-nav,
-body.gm-needs-consent .gm-bottom-nav,
-body.gm-needs-consent .gm-main,
-body.gm-needs-consent .modal-backdrop { display: none; }
-body.gm-needs-consent .gm-footer { margin-top: auto; }
-#consent-modal { top: var(--gm-header-height); height: calc(100dvh - var(--gm-header-height)); }
-#consent-modal .modal-dialog { --bs-modal-width: 55rem; height: calc(100% - 1rem); margin-block: 0.5rem; }
-#consent-modal .modal-content { box-shadow: var(--gm-shadow); }
-.gm-onboarding { padding: clamp(0.7rem, 2.25vw, 1.8rem); text-align: center; }
-.gm-onboarding-art { display: block; width: min(100%, 38.4rem); height: auto; max-height: 22dvh; object-fit: contain; margin: auto; mix-blend-mode: multiply; }
-html[data-theme="dark"] .gm-onboarding-art { mix-blend-mode: normal; border-radius: 0.8rem; }
-.gm-onboarding h1 {
-  position: relative;
-  width: fit-content;
-  margin: 0.35rem auto 1.15rem;
-  color: var(--gm-text);
-  font-size: clamp(1.26rem, 3.6vw, 2.65rem);
-  font-weight: 850;
-}
-.gm-onboarding h1::after { width: 45%; right: 0; }
-.gm-onboarding-steps { margin: 0 0 0.8rem; padding: 0; list-style: none; display: grid; gap: 0.4rem; }
-.gm-onboarding-steps li {
-  display: grid;
-  grid-template-columns: 2.7rem minmax(0, 1fr);
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.45rem;
-  border: 1px solid var(--gm-border);
-  border-radius: 0.8rem;
-  text-align: start;
-}
-.gm-onboarding-steps i {
-  display: grid;
-  place-items: center;
-  width: 2.7rem;
-  height: 2.7rem;
-  border-radius: 50%;
-  color: var(--gm-primary);
-  background: var(--gm-accent);
-  font-size: 1.35rem;
-}
-.gm-onboarding-steps strong, .gm-onboarding-steps span { display: block; }
-.gm-onboarding-steps strong { font-weight: 800; }
-.gm-onboarding-steps span { font-size: 0.87rem; }
-.gm-onboarding-note { width: fit-content; margin: 0.75rem auto; border-radius: 99rem; font-size: 0.87rem; }
-.gm-agreement {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.6rem;
-  min-height: 44px;
-  font-size: 0.92rem;
-  font-weight: 750;
-  text-align: start;
-}
-.gm-agreement input { flex-shrink: 0; float: none; margin: 0; width: 1.6rem; height: 1.6rem; }
-.gm-legal-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem 1.15rem; }
-.gm-legal-links button { min-height: 44px; background: none; border: 0; text-decoration: underline; }
-.gm-onboarding-legal {
-  margin: 0 auto 0.75rem;
-  padding: 0.75rem;
-  background: var(--gm-surface-2);
-  border: 1px solid var(--gm-border);
-  border-radius: var(--gm-control-radius);
-  text-align: start;
-}
-#accept-consent { margin-top: 0.35rem; width: min(100%, 32rem); font-size: 1.2rem; }
-.gm-onboarding-privacy { display: flex; justify-content: center; align-items: center; gap: 0.45rem; margin: 0.65rem 0 0; font-size: 0.84rem; }
 
 @media (min-width: 640px) {
   .gm-workspace { grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); }
@@ -3154,9 +2994,6 @@ html[data-theme="dark"] .gm-onboarding-art { mix-blend-mode: normal; border-radi
   .gm-location-editor { grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.14fr); }
   .gm-method-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .gm-method-grid label { justify-content: center; min-height: 54px; }
-  .gm-onboarding-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
-  .gm-onboarding-steps li { padding: 0.75rem; }
-  .gm-onboarding-steps strong { font-size: 1.13rem; }
 }
 @media (min-width: 1024px) {
   #location-list .gm-list-card { grid-template-columns: max-content minmax(0, 1fr) minmax(0, 11rem); }
@@ -3187,8 +3024,6 @@ html[data-theme="dark"] .gm-onboarding-art { mix-blend-mode: normal; border-radi
   }
 }
 @media (max-width: 639.98px) {
-  body.gm-needs-consent #consent-modal .modal-dialog { margin: 0; height: 100%; }
-  body.gm-needs-consent #consent-modal .modal-content { border-radius: 0; border-inline: 0; }
   .gm-workspace-head > .gm-btn { min-width: 0; }
   .gm-favorite-tools + #refresh-favorites { flex: 0 0 auto; }
   #page-favorites .gm-workspace.has-share #favorite-share-slot { grid-row: 1; }
@@ -3224,18 +3059,18 @@ html[data-theme="dark"] .gm-onboarding-art { mix-blend-mode: normal; border-radi
   .gm-results-scroll { flex: 0 0 auto; overflow: visible; overscroll-behavior: auto; }
   #restaurant-map { flex: 0 0 auto; block-size: clamp(12rem, 48dvh, 18rem); }
 
-  :is(#shop-modal, #location-modal, #consent-modal) { top: 0; height: 100dvh; }
-  :is(#shop-modal, #location-modal, #consent-modal) .modal-dialog {
+  :is(#shop-modal, #location-modal) { top: 0; height: 100dvh; }
+  :is(#shop-modal, #location-modal) .modal-dialog {
     height: 100%;
     min-height: 0;
     margin: 0 auto;
   }
-  :is(#shop-modal, #location-modal, #consent-modal) .modal-content {
+  :is(#shop-modal, #location-modal) .modal-content {
     display: block;
     max-height: 100%;
     overflow: auto;
   }
-  :is(#shop-modal, #location-modal, #consent-modal) .modal-body { overflow: visible; }
+  :is(#shop-modal, #location-modal) .modal-body { overflow: visible; }
   #filter-sheet.offcanvas-bottom {
     inset: auto 0 0;
     width: min(100%, 49rem);
@@ -3612,7 +3447,6 @@ fieldset.gm-filter-section > .gm-filter-title { padding-block-start: 0.95rem; ma
 /* ---------- スマートフォン・タブレット：画面全体のスクロール ---------- */
 @media (max-width: 1023.98px) {
   body { padding-block-end: calc(var(--gm-nav-height) + 0.5rem + env(safe-area-inset-bottom)); }
-  body.gm-needs-consent { padding-block-end: 0; }
   .gm-bottom-nav {
     position: fixed;
     inset: auto 0 0;
@@ -3918,10 +3752,6 @@ fieldset.gm-filter-section > .gm-filter-title { padding-block-start: 0.95rem; ma
 .gm-shop-detail-grid .gm-feature-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.3rem; padding: 0.4rem; }
 .gm-shop-detail-grid .gm-feature { padding: 0.4rem 0.2rem; font-size: 0.75rem; line-height: 1.3; }
 .gm-shop-detail-grid .gm-feature > i { font-size: 1.1rem; margin-block-end: 0.15rem; }
-.gm-shop-detail-grid .gm-info-list > li > div { grid-template-columns: 5.5em minmax(0, 1fr); }
-@media (min-width: 768px) {
-  .gm-shop-detail-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); }
-}
 @media (max-width: 359.98px) {
   .gm-shop-detail-grid .gm-feature-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -3960,13 +3790,6 @@ html[data-theme="light"]:not([data-contrast="high"]) .gm-location-thumb {
     linear-gradient(0deg, transparent 60%, rgb(255 255 255 / 80%) 60% 65%, transparent 65%),
     linear-gradient(35deg, transparent 30%, rgb(233 195 120 / 70%) 30% 34%, transparent 34%),
     #f1e7d6;
-}
-html[data-theme="light"]:not([data-contrast="high"]) #page-locations > .gm-storage-note {
-  padding-inline-end: 12rem;
-  background: url("../assets/images/district-town.png") right 1rem bottom / auto 90% no-repeat, var(--gm-accent);
-}
-@media (max-width: 639.98px) {
-  html[data-theme="light"]:not([data-contrast="high"]) #page-locations > .gm-storage-note { padding-inline-end: 0.72rem; background: var(--gm-accent); }
 }
 
 /* ---------- プリセット ---------- */
@@ -4108,4 +3931,277 @@ html[data-theme="light"]:not([data-contrast="high"]) #page-locations > .gm-stora
   #restaurant-list .gm-shop-name { font-size: 1.0625rem; }
   #restaurant-list .gm-shop-foot { padding-block-start: 0.55rem; border-block-start: 1px solid var(--gm-border); }
   #restaurant-list .gm-shop-facts .is-clamp-2 .gm-info-value { -webkit-line-clamp: 2; }
+}
+
+/* v1.0.1 ガイド、検索、意思決定の画面 */
+html[data-theme="light"]:not([data-contrast="high"]) {
+  --gm-bg:#fff8ef; --gm-surface:#fffdfb; --gm-surface-2:#f9edd9;
+  --gm-glass:#fffdfb; --gm-border:#e5cfbb; --gm-grad-primary:#9d381a;
+}
+html[data-theme="dark"]:not([data-contrast="high"]) {
+  --gm-bg:#1d1917; --gm-surface:#2c231f; --gm-surface-2:#3b2d25; --gm-glass:#2c231f;
+  --gm-primary:#ff9b68; --gm-grad-primary:#ff9b68; --gm-on-primary:#27130a;
+  --gm-text:#fff5e8; --gm-muted:#ead8c7; --gm-border:#80685b; --gm-border-strong:#b59a87;
+}
+:root { --gm-control-radius: .55rem; --gm-panel-radius: .75rem; }
+[hidden], .is-guide .gm-district, .is-guide .gm-bottom-nav,
+.is-demo [aria-labelledby="settings-storage-title"], .is-demo [href="#status"],
+.is-demo .gm-map-caption a, .is-demo .gm-footer a, .is-demo .gm-footer a + span,
+.gm-desktop-nav a + a::before, #quick-lunch, .gm-quick-divider { display:none !important; }
+.is-guide { padding-block-end:0; }
+.gm-header { display:block; background:var(--gm-glass); }
+.gm-header-inner { justify-content:space-between; min-height:3.8rem; padding: .5rem 1.5rem; }
+.gm-brand { gap:.5rem; }
+.gm-brand-title { font-size:1.65rem; font-weight:800; }
+.gm-desktop-nav a[data-nav="presets"]:not([aria-current]) { border:0; background:none; }
+.gm-burger { position:absolute; inset:.55rem .8rem auto auto; display:none; }
+.gm-bottom-nav { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.gm-district { background:var(--gm-surface-2); border-top:1px solid var(--gm-border); }
+.gm-district-inner { min-height:3.45rem; padding:.45rem 1.5rem; }
+html[data-theme="light"]:not([data-contrast="high"]) .gm-district-inner {
+  background:url(../assets/images/district.png) right center/auto 100% no-repeat;
+}
+.gm-district-inner .gm-btn, .gm-location-pill { min-height:2.4rem; font-size:.84rem; }
+.gm-location-pill { background:var(--gm-surface); }
+.gm-footer-version { order:3; margin-inline-start:auto; }
+#demo-banner { background:var(--gm-accent); color:var(--gm-accent-text); padding:.4rem; text-align:center; font-weight:bold; font-size:.85rem; }
+#demo-note, #temp-banner, #update-ready { margin-block:0 .6rem; flex-wrap:wrap; }
+.gm-two, .gm-totals { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.8rem; }
+.gm-guide-hero, .gm-guide-body { text-align:center; }
+.gm-guide-hero {
+  background: url(../assets/images/guide-left.png) left center/37% 100% no-repeat,
+    url(../assets/images/guide-right.png) right center/37% 100% no-repeat, #fffcf9;
+  min-height:13.2rem; border:1px solid var(--gm-border); border-radius:.9rem; color:#382217;
+  display:flex; align-items:center; justify-content:center; flex-direction:column; gap:.8rem;
+}
+.gm-guide-hero h1 { display:flex; align-items:center; gap:.5rem; margin:0; }
+.gm-guide-hero .gm-brand-title { font-size:clamp(1.6rem,3.2vw,2.7rem); color:inherit; }
+.gm-guide-hero img { width:1.45em; height:1.45em; }
+.gm-guide-hero strong { font-size:1.1rem; }
+.gm-version, .gm-steps b { display:inline-block; border-radius:2rem; background:var(--gm-grad-primary); color:var(--gm-on-primary); font-size:.8rem; padding:.2rem .85rem; font-weight:bold; }
+.gm-guide-body { max-width:67rem; margin:.9rem auto; padding:1.2rem; font-size:.9rem; }
+.gm-guide-body .gm-card-title { justify-content:center; border-bottom:1px solid var(--gm-border); padding-bottom:.7rem; }
+.gm-steps { padding:0; list-style:none; display:grid; grid-template-columns:repeat(3,1fr); gap:.9rem; }
+.gm-steps li { display:grid; justify-items:center; align-items:center; border:1px solid var(--gm-border); border-radius:.7rem; gap:.6rem; padding:1rem .3rem; }
+.gm-steps b { padding:.3rem .52rem; }
+.gm-steps h3 { font-size:1rem; font-weight:700; margin:0; }
+.gm-steps p { font-size:.82rem; margin:0; }
+.gm-guide-body .gm-two, .gm-guide-body .gm-notice { max-width:54rem; margin:.6rem auto; gap:.6rem; }
+.gm-guide-body .gm-btn { min-height:46px; }
+.gm-guide-body a { text-decoration:underline; font-size:.85rem; }
+.gm-search-panel { grid-template-columns:repeat(2,minmax(0,1fr)); gap:.5rem;
+  grid-template-areas:"keyword keyword" "distance genre" "budget filter" "sort sort" "quick quick" "decisions decisions" "active active" "view view"; }
+.gm-search-genre { display:inline-flex; }
+#open-budget { grid-area:budget; justify-content:flex-start; }
+.gm-search-panel .gm-btn, .gm-search-panel .gm-input { font-size:.875rem; min-width:0; }
+.gm-decisions { grid-area:decisions; display:flex; overflow-x:auto; gap:.45rem; scrollbar-width:none; padding:.15rem; }
+.gm-decisions .gm-btn { flex:none; font-size:.82rem; min-height:2.25rem; padding:.35rem .7rem; }
+.gm-quick-strip { display:flex; }
+.gm-shop-card.is-compared { outline:2px solid var(--gm-primary); outline-offset:-2px; }
+#restaurant-list .gm-shop-card { gap:.45rem .6rem; padding:.55rem; }
+#restaurant-list .gm-shop-foot { border-top:1px dashed var(--gm-border); padding-block-start:.35rem; }
+#restaurant-list .gm-shop-facts li:last-child { min-height:0; padding-inline-end:0; }
+#restaurant-list .gm-card-actions { position:static; display:grid; grid-template-columns:1fr 1fr; gap:.4rem; margin-top:.35rem; }
+#restaurant-list .gm-card-actions > button { min-height:2.1rem; padding:.25rem; font-size:.8rem; justify-content:center; }
+[data-compare-id][aria-pressed="true"] { background:var(--gm-surface-2); border-color:var(--gm-primary); color:var(--gm-primary); }
+.gm-shop-features li { font-size:.7rem; padding:.08rem .35rem; border-radius:.35rem; }
+.gm-shop-features i { display:none; }
+.gm-skeleton { height:10rem; background:
+  linear-gradient(var(--gm-surface-2),var(--gm-surface-2)) 8% 15%/22% 55% no-repeat,
+  repeating-linear-gradient(var(--gm-surface-2) 0 12px,transparent 12px 23px) 86% 15%/58% 55% no-repeat,
+  linear-gradient(var(--gm-surface-2),var(--gm-surface-2)) center 89%/90% 19% no-repeat, var(--gm-surface); }
+#around { position:absolute; left:.6rem; bottom:1.6rem; min-height:40px; z-index:801; }
+#restaurant-map.is-moved::after { content:"＋"; position:absolute; inset:50% auto auto 50%; transform:translate(-50%,-50%); z-index:750; color:#14486e; font:bold 2.5rem/1 sans-serif; pointer-events:none; }
+.leaflet-marker-icon.gm-marker-wrapper { min-height:32px; min-width:32px; }
+[data-theme=dark] .leaflet-tile-pane { filter:brightness(.65); }
+#shop-actions { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.5rem; }
+#shop-actions .gm-btn { width:100%; min-width:0; white-space:normal; }
+.gm-route-note, #shop-actions .gm-notice { grid-column:1/-1; margin:0; font-size:.8rem; }
+#shop-actions .gm-notice { width:100%; }
+#detail-compare { display:flex; }
+.gm-filter-radii:has(#range-walk) { grid-template-columns:1fr 1fr; margin-block-end:.45rem; }
+#filter-form #budget-options { display:flex; flex-wrap:wrap; }
+#walk-options { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.gm-backup-selection { display:flex; flex-wrap:wrap; gap:.65rem; margin-bottom:1rem; }
+.gm-backup-selection input { accent-color:var(--gm-primary); }
+#random-dialog { width:min(29rem,95%); padding:1.2rem; background:var(--gm-surface); color:var(--gm-text); border:1px solid var(--gm-border); border-radius:1rem; max-height:94dvh; }
+#random-dialog::backdrop { background:rgb(48 30 17 / 40%); }
+#random-choice { text-align:center; }
+#random-choice h3 { font-size:1.2rem; font-weight:bold; margin:.65rem auto; }
+#random-choice p { margin:.4rem 0; }
+#random-choice img { width:100%; max-height:13rem; aspect-ratio:2; object-fit:cover; border-radius:.6rem; }
+#random-dialog .gm-notice { margin:.65rem 0 0; }
+#random-dialog .gm-btn { padding-inline:.4rem; }
+.gm-comparison, .gm-values { width:100%; font-size:.85rem; border-collapse:collapse; background:var(--gm-surface); overflow-wrap:anywhere; }
+.gm-comparison { table-layout:fixed; margin-block:1rem; }
+.gm-comparison :is(th,td), .gm-values :is(td,th) { padding:.45rem; border:1px solid var(--gm-border); text-align:center; }
+.gm-comparison th:first-child, .gm-values thead { background:var(--gm-surface-2); }
+.gm-comparison th:first-child { width:10rem; text-align:left; }
+.gm-comparison figure { margin:0 auto; width:min(11rem,100%); }
+.gm-comparison img { width:100%; height:5rem; object-fit:cover; border-radius:.6rem; }
+.gm-comparison thead .gm-btn { margin-top:.5rem; }
+.gm-mobile-name { display:none; }
+.gm-totals { grid-template-columns:repeat(3,minmax(0,1fr)); margin-block:1rem; text-align:center; font-size:.8rem; }
+.gm-totals strong { display:block; color:var(--gm-primary); font-size:1.6rem; }
+#stats-content .gm-two { margin-top:.7rem; align-items:start; }
+.gm-chart { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; gap:1rem; }
+.gm-plot { position:relative; height:14rem; }
+.gm-values th { text-align:start; }
+.gm-values td { text-align:end; }
+#page-pwa > .gm-card { margin-block-start:1rem; }
+@media(min-width:1024px) {
+  .gm-search-panel { grid-template-columns:1.58fr .98fr 1fr 1.1fr 1fr 1.25fr;
+    grid-template-areas:"keyword distance genre budget filter sort" "quick quick quick quick quick quick" "decisions decisions decisions decisions decisions decisions" "active active active active active active"; }
+  .gm-genre-choices { flex:1; }
+  .gm-genre-choices .gm-genre-tile { flex:1 0 6rem; min-block-size:3.55rem; max-width:none; font-size:.8rem; }
+  .gm-genre-choices .gm-genre-tile > i { font-size:1.15rem; }
+  #filter-sheet { width:min(96%,62rem); }
+  #filter-form { display:grid; grid-template-columns:1fr 1fr; gap:.4rem 1rem; }
+  #filter-form .gm-filter-section { display:block; padding:.35rem 0; }
+  #filter-form .gm-filter-section > .gm-filter-title { float:none; padding-top:0; margin-bottom:.35rem; }
+  #filter-form .gm-filter-section:nth-child(-n+4) { grid-column:1; }
+  #filter-form .gm-filter-section:nth-child(5) { grid-area:1/2/4/3; }
+  #filter-form .gm-filter-section:nth-child(6) { grid-area:4/2/5/3; }
+  #filter-form :is(.gm-check-grid,.gm-toggle-chips,.gm-filter-sorts,.gm-filter-radii:not(:has(#range-walk))) { display:flex; flex-wrap:wrap; }
+  #filter-form :is(.gm-check,.gm-toggle-chip,.gm-filter-radii label,.gm-filter-sorts label) { min-height:2rem; padding:.3rem .45rem; font-size:.8rem; }
+  #page-data { max-width:88rem; }
+  #page-data:not([hidden]) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.75rem; }
+  #page-data > :is(.gm-page-head,:first-child,:nth-child(2),:last-child) { grid-column:1/-1; }
+}
+@media(max-width:1023.98px) {
+  .gm-header-inner { justify-content:flex-start; min-height:3.6rem; padding:.6rem .8rem; }
+  .gm-burger { display:block; }
+  .gm-district-link, #quick-save-preset { display:none; }
+  html[data-theme="light"]:not([data-contrast="high"]) .gm-district-inner { background:none; }
+  .gm-district-inner { gap:.4rem; padding:.5rem .75rem; }
+  .gm-district-inner .gm-btn, .gm-location-pill { padding-inline:.45rem; font-size:.8rem; gap:.35rem; }
+  .gm-quick-strip, .gm-decisions { overflow-x:auto; }
+  .is-map-view .gm-search-panel { grid-template-areas:"keyword keyword" "distance filter" "view view" "active active"; }
+  .is-map-view :is(.gm-search-genre,#open-budget,.gm-search-sort,.gm-decisions,.gm-quick-strip) { display:none !important; }
+  .gm-chart { grid-template-columns:1fr; }
+  #restaurant-list .gm-card-actions > button { min-height:44px; }
+}
+@media(max-width:700px) {
+  .gm-guide-hero { min-height:10.8rem; background-size:auto 100%,auto 100%,auto; background-position:left center,right center; background-size:45% 100%,45% 100%; gap:.6rem; }
+  .gm-guide-hero h1, .gm-guide-hero strong { background:rgb(255 252 249 / 83%); border-radius:.5rem; padding:.15rem; }
+  .gm-guide-hero strong { font-size:.84rem; }
+  .gm-guide-body { padding:.8rem; font-size:.83rem; }
+  .gm-steps, .gm-two { grid-template-columns:1fr; gap:.5rem; }
+  .gm-steps li { grid-template-columns:24% 1fr; justify-items:start; text-align:start; padding:.55rem; gap:.2rem .6rem; }
+  .gm-steps img { width:100%; grid-area:1/1/3/2; }
+  .gm-steps p { font-size:.75rem; }
+  .gm-steps h3 { font-size:.9rem; }
+  .gm-steps b { font-size:.7rem; }
+  .gm-search-panel .gm-btn { padding-inline:.45rem; gap:.35rem; font-size:.8rem; }
+  .gm-search-panel .gm-input { font-size:.8rem; }
+  #shop-actions { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  #shop-actions button { grid-column:1/-1; }
+  .gm-totals { gap:.3rem; }
+  .gm-totals .gm-card { padding:.45rem .15rem; font-size:.7rem; }
+  .gm-comparison, .gm-comparison :is(thead,tbody,tr,th,td) { display:block; width:100%; }
+  .gm-comparison { background:none; }
+  .gm-comparison tr { margin-bottom:.65rem; background:var(--gm-surface); }
+  .gm-comparison th:first-child { width:auto; }
+  .gm-comparison thead th:first-child { display:none; }
+  .gm-comparison td, .gm-comparison thead th { display:flex; align-items:center; justify-content:space-between; gap:.45rem; text-align:right; }
+  .gm-comparison figure { display:none; }
+  .gm-comparison thead .gm-btn { flex:none; }
+  .gm-mobile-name { display:inline; text-align:left; }
+}
+@media(max-width:370px){
+  .gm-district-inner .gm-btn i { display:none; }
+  #restaurant-list .gm-shop-card { grid-template-columns:5rem minmax(0,1fr); }
+  #restaurant-list .gm-card-actions > button { font-size:.72rem; }
+}
+html[data-contrast="high"] :is(.gm-btn,.gm-input,.gm-shop-card,.gm-card,.gm-genre-tile) { border-width:2px; }
+html[data-contrast="high"] .gm-district-inner { background:none; }
+
+/* 店舗詳細と共有 */
+#shop-modal .modal-dialog { --bs-modal-width: min(96vw, 88rem); }
+.gm-shop-lead-actions { order: 1; }
+#detail-compare, #detail-compare > button { flex:1; width:100%; }
+#shop-info, #shop-basic { margin:0; gap:0; }
+.gm-shop-overview .gm-info-list > li { border-bottom:1px solid var(--gm-border); padding:.32rem 0; }
+.gm-shop-overview .gm-info-list > li > i, .gm-shop-detail-grid .gm-feature > i { display:none; }
+.gm-shop-overview .gm-info-list > li > div {
+  display:grid; grid-template-columns:7em minmax(0,1fr); width:100%; gap:.45rem;
+}
+.gm-shop-overview .gm-info-label, .gm-shop-overview .gm-info-value,
+#shop-info .gm-info-value { font-size:.875rem; overflow-wrap:anywhere; }
+#detail-map { height:100%; min-height:19rem; border-radius:.75rem; }
+#detail-map .leaflet-tooltip { width:max-content; max-width:9rem; white-space:normal; overflow-wrap:anywhere; }
+#detail-share-slot:not(:empty):has(.gm-share-panel:not([hidden])) {
+  position:fixed; inset:0; z-index:1100; display:grid; place-items:center; background:#321c1260;
+}
+#detail-share-slot .gm-share-panel {
+  width:min(29rem, 95%); max-height:85dvh; overflow:auto; padding:1.25rem;
+}
+#detail-share-slot .gm-share-list { margin:.7rem 0 0; }
+@media (min-width:640px) {
+  .gm-share-list > li:nth-child(-n+2):not(:only-child) { grid-column:auto; }
+  .gm-share-list > li:first-child:has(+ [hidden]) { grid-column:1/-1; }
+}
+@media (min-width:1024px) {
+  .gm-shop-lead:has(#detail-map:not([hidden])) { grid-template-columns:minmax(0,28fr) minmax(0,35fr) minmax(0,37fr); }
+  .gm-shop-detail-grid .gm-feature-grid { grid-template-columns:repeat(8,minmax(0,1fr)); }
+  .gm-shop-detail-grid .gm-feature { font-size:.81rem; gap:.2rem; }
+}
+@media (max-width:1023.98px) {
+  #detail-map, #detail-map-status { display:none; }
+}
+@media (max-width:639.98px) {
+  .gm-results-meta { display:flex; flex-wrap:wrap; gap:.2rem .5rem; font-size:.75rem; }
+  .gm-result-actions:has(#refresh-results[hidden]) { display:none; }
+  #last-updated { margin-inline-start:auto; }
+  #result-count { font-size:.87rem; }
+  #shop-info li > div, .gm-shop-overview .gm-info-list > li > div { grid-template-columns:6.2em minmax(0,1fr); }
+  .gm-shop-detail-grid .gm-feature-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+
+/* 一覧では営業情報を要約し、掲載原文は詳細で読む */
+@media (max-width:639.98px), (min-width:1024px) {
+  #restaurant-list .gm-shop-facts { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); column-gap:.6rem; }
+  #restaurant-list .gm-shop-facts li { min-width:0; }
+  #restaurant-list .gm-shop-facts li:first-child { grid-column:1/-1; }
+  #restaurant-list .gm-shop-facts li:has(.fa-train-subway) { grid-column:1/-1; grid-row:1; }
+  #restaurant-list .gm-shop-facts li:has(.fa-clock) .gm-info-label {
+    position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
+  }
+  #restaurant-list .gm-shop-facts li > div { font-size:.75rem; }
+  #restaurant-list .gm-shop-body { gap:.08rem; }
+}
+@media (max-width:639.98px) {
+  #restaurant-list .gm-shop-facts li:has(.fa-train-subway) { display:none; }
+  .gm-genre-tile > i { display:inline-block; font-size:.9rem; }
+  .gm-genre-tile[aria-pressed=true]::before { display:none; }
+}
+@media (min-width:1024px) {
+  #restaurant-list .gm-shop-name { font-size:1rem; }
+  #restaurant-list .gm-shop-catch, #restaurant-list .gm-shop-line { font-size:.77rem; }
+}
+
+@media (max-width:639.98px) {
+  .gm-header .gm-brand-title { font-size:min(1.5rem, 7.6vw); }
+  .gm-bottom-nav a { font-size:min(.75rem, 4.05vw); }
+  .gm-bottom-nav a span { white-space:nowrap; }
+  .gm-results-meta:has(#refresh-results:not([hidden])) {
+    display:grid; grid-template-columns:auto minmax(0,1fr) auto;
+    grid-template-areas:"count updated actions" "status updated actions";
+    column-gap:.45rem;
+  }
+  .gm-results-meta #result-count { grid-area:count; }
+  .gm-results-meta #acquisition-status { grid-area:status; }
+  .gm-results-meta #last-updated { grid-area:updated; max-width:8em; }
+  .gm-results-meta .gm-result-actions { grid-area:actions; }
+}
+@media (max-width:359.98px) {
+  #search-radius { padding-inline-start:.5rem; }
+  .gm-select-wrap.gm-search-distance > i { display:none; }
+  #open-budget .gm-btn-caret { display:none; }
+  [data-font-size="extra-large"] .gm-search-panel {
+    grid-template-areas:"keyword keyword" "distance distance" "genre genre" "budget budget" "filter filter" "sort sort" "quick quick" "decisions decisions" "active active" "view view";
+  }
+  [data-font-size="extra-large"] .gm-results-meta:has(#refresh-results:not([hidden])) {
+    grid-template-areas:"count count actions" "status updated actions";
+  }
 }

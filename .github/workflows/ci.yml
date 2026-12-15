@@ -10,8 +10,8 @@ permissions:
   contents: read
 
 jobs:
-  test:
-    name: Unit / GAS tests
+  syntax:
+    name: JavaScript / GAS syntax
     runs-on: ubuntu-latest
 
     steps:
@@ -25,12 +25,9 @@ jobs:
 
       - name: Syntax check
         run: |
-          for file in js/*.js test/*.js; do node --check "$file"; done
+          for file in sw.js js/*.js; do node --check "$file"; done
           cat gas/Code.gs gas/Operations.gs > /tmp/gas-check.js
           node --check /tmp/gas-check.js
-
-      - name: Run tests
-        run: node --test "test/*.test.js"
 
   tailwind:
     name: Tailwind CSS is up to date

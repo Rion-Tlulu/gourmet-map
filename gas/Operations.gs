@@ -164,10 +164,7 @@ function writeSafeError_(requestId, action, errorCode) {
   // 入力ミスや利用制限は件数が多くなりやすいため記録しない
   if (errorCode === "ERR_INPUT" || errorCode === "ERR_RATE_LIMIT") return;
 
-  const allowedActions = ["status", "search", "geocode", "favorites", "unknown"];
-
-  const safeAction = allowedActions.indexOf(action) >= 0 ? action : "unknown";
-
+  const safeAction = PUBLIC_ACTIONS.has(action) ? action : "unknown";
   const safeCode = /^ERR_[A-Z_]+$/.test(errorCode) ? errorCode : "ERR_API";
 
   const safeId = /^[0-9a-f]{1,32}$/.test(requestId) ? requestId : "unknown";
@@ -207,8 +204,7 @@ function recordApiUsage() {
     const sheet = ensureUsageSheet_(ensureSpreadsheet_(false), false);
 
     const props = properties_();
-    const services = { hotpepper: "ホットペッパーグルメ", geoapify: "Geoapify" };
-    Object.keys(services).forEach(function (service) {
+    Object.entries(SERVICE_NAMES).forEach(([service, name]) => {
       const prefix = usagePrefix_(service);
       const current = readUsage_(props, prefix);
       const key = prefix + "PREV";
@@ -219,9 +215,9 @@ function recordApiUsage() {
         previous = null;
       }
       if (previous?.date) {
-        upsertUsageRow_(sheet, previous, services[service], current.limit);
+        upsertUsageRow_(sheet, previous, name, current.limit);
       }
-      if (current.date) upsertUsageRow_(sheet, current, services[service], current.limit);
+      if (current.date) upsertUsageRow_(sheet, current, name, current.limit);
     });
 
     SpreadsheetApp.flush();
@@ -248,7 +244,7 @@ function diagnose() {
     return props.getProperty(key) ? "設定済み" : "未設定";
   }
 
-  CacheService.getScriptCache().removeAll(["status:v1"]);
+  CacheService.getScriptCache().removeAll([STATUS_CACHE_KEY]);
 
   lines.push("【必須プロパティ】");
   ["HOTPEPPER_API_KEY", "GEOAPIFY_API_KEY", "SPREADSHEET_ID"].forEach(function (key) {

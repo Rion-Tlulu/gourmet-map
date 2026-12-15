@@ -1,10 +1,10 @@
 # 運用・保守・引き継ぎ資料
 
 グルメマップを後任の担当者が運用・保守・修正できるようにするための資料です。
-概要・開発手順は [README.md](../README.md)、セキュリティ方針は [SECURITY.md](../SECURITY.md) を参照してください。
-仕様の正本は要件定義書 v1.0.0（`srs/GourmetMap_Requirements_Portfolio_v1.0.0.pdf`）です。本書中の「LOC-01」などは要件定義書の要件IDです。
+概要・開発手順は [README.md](../README.md) を参照してください。
+仕様の基準は「グルメマップ 要件定義書 v1.0.1」と、対応するPC・スマートフォンの24画面デザインです。資料原本は公開ファイルと分けて管理します。
 
-> 本書は 2026/11/30 時点のソースコードから作成しました。GAS・スプレッドシート・GitHub の実際の設定画面は確認できていないため、「要確認」と書いた項目は引き継ぎ時に実環境で確認してください。
+> 2026/12/15 に v1.0.1 のローカル実装を反映しました。GAS・スプレッドシート・GitHub の実際の設定画面は確認できていないため、「要確認」と書いた項目は引き継ぎ時に実環境で確認してください。
 
 ---
 
@@ -51,22 +51,21 @@ gourmet-map/
 │  ├─ search.js            店舗取得・絞り込み・並び替え・設備条件の判定
 │  ├─ map.js               Leaflet による地図（店舗地図・地点選択地図）
 │  ├─ ui.js                画面部品（el() で安全に DOM を作る）
-│  └─ app.js               画面全体の制御（約3,800行）
+│  ├─ demo.js              架空の36店舗・地点・プリセット
+│  ├─ discovery.js         一時地点、モード切替、比較・抽選の選択状態
+│  ├─ insights.js          比較・集計・抽選・徒歩経路
+│  ├─ pwa.js               インストールと更新案内
+│  └─ app.js               画面遷移・取得制御・UIイベント
+├─ sw.js                   起動に必要なファイルのキャッシュと更新
 ├─ gas/
 │  ├─ Code.gs              公開Webアプリ（doGet／doPost）
 │  ├─ Operations.gs        管理者・トリガー用（スプレッドシート作成・集計・診断）
 │  └─ appsscript.json      公開設定・OAuth スコープ
-├─ test/
-│  ├─ unit.test.js         画面側ロジックのテスト（storage・search・api など）
-│  ├─ gas.test.js          GAS の結合テスト（外部API・Google サービスは模擬）
-│  ├─ helpers.js           テスト用の模擬環境（LocalStorage・GAS サービス）
-│  └─ test.html            ブラウザで動かす簡易テスト
 ├─ assets/images/          画像（ホーム・初回案内・画像なし時・favicon）
 ├─ docs/HANDOVER.md        本書
-├─ srs/                    要件定義書（PDF）と画面デザイン（PNG）
-├─ .github/workflows/ci.yml  CI（構文チェック・テスト・CSS 差分・Gitleaks）
-├─ README.md / SECURITY.md
-└─ .nojekyll               GitHub Pages の Jekyll 処理を無効化（削除しない）
+├─ assets/vendor/          固定版ライブラリとライセンス
+├─ .github/workflows/ci.yml  CI（構文チェック・CSS 差分・Gitleaks）
+└─ README.md
 ```
 
 画面のスクリプトは `index.html` で **boot → config → storage → api → search → map → ui → app** の順に読み込みます。すべて `window.GourmetMap` の下に機能をまとめています。
@@ -75,18 +74,22 @@ gourmet-map/
 
 | 区分 | 内容 |
 | --- | --- |
-| 利用できる機能 | 規約同意、地点の登録・編集・削除（住所・駅名・現在地・地図・緯度経度）、近い順100件の店舗取得、絞り込み・並び替え、店舗詳細・共有、地図表示、プリセット、設定（テーマ・文字サイズなど）、データのバックアップ・復元、お知らせ・システムステータス |
+| 利用できる機能 | ガイド・デモ・一時検索・店舗比較・抽選・分析、地点の登録・編集・削除（住所・駅名・現在地・地図・緯度経度）、近い順100件の店舗取得、絞り込み・並び替え、店舗詳細・共有、地図表示、プリセット、設定（テーマ・文字サイズなど）、データのバックアップ・復元、お知らせ・システムステータス |
 | 無効にしている機能 | お気に入り（画面の `FAVORITES_ENABLED: false`、GAS の Script Properties `FAVORITES_ENABLED` 未設定）。規約確認後に有効化する（FAV-01） |
 | 管理用スプレッドシート | 「01_API利用管理」の1シートのみ。無い場合は `setupOperations` または `recordApiUsage` が自動作成し、`SPREADSHEET_ID` に反映する（7章） |
 | 廃止したもの | シート「03_お知らせ」「04_メンテナンス」「06_エラーログ」「07_稼働記録」「08_利用統計」「09_機能管理」などの読み書き。これらが残っていても GAS は読まない（不要なら手動で削除してよい） |
-| 自動テスト | `node --test "test/*.test.js"`（CI で実行）。画面の見た目・操作は自動テストの対象外（6章で手動確認） |
+| 動作確認 | CI で構文・CSS 差分・秘密情報の混入を確認。画面の動作は6章を参照 |
 | 未確認 | 12章「未確認」の行を参照 |
 
 ## 2. 主要機能と関連ファイル
 
 | 機能 | 画面側 | GAS側 | 要件ID |
 | --- | --- | --- | --- |
-| 規約同意・初回案内 | `js/app.js`（05章）、`index.html` の `#consent-modal` | なし | LEGAL-01 |
+| 任意の使い方ガイド・架空デモ | `index.html`、`js/demo.js`、`js/discovery.js` | なし | EX-01 |
+| 比較・抽選・集計・徒歩経路 | `js/insights.js` | なし | EX-03〜05・08 |
+| 予算・概算徒歩・設備 | `js/search.js`、`js/storage.js` | `mapShop_` | EX-02・06・10 |
+| 一時検索・地図再検索 | `js/discovery.js`、`js/map.js` | 通常検索と共用 | EX-07・09 |
+| オフライン起動・更新 | `sw.js`、`js/pwa.js` | なし | EX-11 |
 | 地点の登録・編集・削除 | `js/app.js`（06〜08章）、`js/storage.js`（08章）、`js/map.js`（地点選択地図） | `geocode_`（住所・駅名） | LOC-01〜08 |
 | 店舗の取得・更新 | `js/app.js` の `fetchRestaurants`、`js/search.js` の `fetchNearby`、`js/api.js` | `searchShops_`・`fetchJson_` | API-01〜06 |
 | 絞り込み・並び替え | `js/search.js` の `filter`・`classify`、`js/app.js`（14章） | なし | SR-01〜11 |
@@ -127,13 +130,13 @@ gourmet-map/
 | 店舗検索は `start=1`・`count=100` の1回のみ | `searchShops_`（GAS）、`fetchNearby`（画面） | 日次予算（100回）の前提。2ページ目を取得すると外部APIの呼出回数が増える |
 | 100件の上限到達は正常（`complete=true`・`limitReached=true`） | `searchShops_`、`fetchNearby`、`renderResultsState` | 部分取得（`ERR_PARTIAL`）と区別する仕様（付録A） |
 | 日次予算は外部APIの実呼出数で数える（キャッシュは数えない。再試行・自動更新・お気に入りは数える。日付はJST） | `reserveExternalCall_` | 要件 SEC-05・MON-02 |
-| 公開処理（`doGet`／`doPost`）からスプレッドシートを開かない・作らない | `Code.gs` 全体、`ensureSpreadsheet_`（Operations.gs） | 匿名アクセスでファイルを作らせない・処理を遅くしないため。テストで確認 |
+| 公開処理（`doGet`／`doPost`）からスプレッドシートを開かない・作らない | `Code.gs` 全体、`ensureSpreadsheet_`（Operations.gs） | 匿名アクセスでファイルを作らせない・処理を遅くしないため。 |
 | 設備条件の「不明」は条件に合致させない | `classify`（search.js） | 誤った店舗を「あり」と表示しないため（SR-07） |
 | 飲料プランの絞り込みは非アルコールの明示がある場合のみ | `classify` の `softDrinkPlan` | 安全上の調整（5章） |
 | 店舗データは24時間で破棄し、端末に保存しない | `expireIfNeeded`（app.js）、`DATA_TTL_MS` | API規約（LEGAL-05） |
 | 外部データは `textContent` で表示し、`innerHTML` を使わない | `ui.js` の `el()` | XSS対策（SEC-03） |
 | 外部リンク・画像は許可ドメインかつ HTTPS のみ | `safeUrl`（app.js）、`hotpepperUrl_`・`photoList_`（GAS） | 不正なURLへの遷移防止 |
-| 保存キー `gourmet-map:v1` は `js/config.js` と `js/boot.js` の2か所に記載 | — | boot.js は config.js より先に読み込むため。テストで一致を確認 |
+| 保存キー `gourmet-map:v1` は `js/config.js` と `js/boot.js` の2か所に記載 | — | boot.js は config.js より先に読み込むため。両方の値を照合する |
 | 保存データの形式を変える場合は `SCHEMA_VERSION` を上げ、移行処理を追加 | `storage.js` の `MIGRATIONS` | 既存利用者のデータを壊さないため（DATA-05） |
 
 ## 4. 開発・修正の手順
@@ -142,27 +145,26 @@ gourmet-map/
 
 1. Git と Node.js 22 以上をインストールする（npm は使わない）。
 2. リポジトリを取得する。
-3. CSSを変更する場合のみ、README「3.1」の手順で Tailwind スタンドアロンCLI v3.4.17 を `tools/` に置く。
+3. CSSを変更する場合は、READMEの第7章に従って Tailwind スタンドアロンCLI v3.4.17 を用意する。
 
 ### 4.2 修正の流れ
 
 1. `main` から作業用ブランチを作る。
 2. 修正する（命名・コメントは既存コードに合わせる。外部データは必ず `el()` の `text` で表示する）。
 3. `index.html`・`js/`・`tailwind/input.css` の `tw-` クラスを変えた場合は `css/app.css` を再生成する。
-4. テストを実行する：`node --test "test/*.test.js"`（GAS・外部APIは模擬のため、実環境には影響しない）。
-5. 構文チェック（CI と同じ）：
+4. CI と同じ構文チェックを実行する。
 
    ```bash
-   for file in js/*.js test/*.js; do node --check "$file"; done
+   for file in sw.js js/*.js; do node --check "$file"; done
    cat gas/Code.gs gas/Operations.gs > /tmp/gas-check.js && node --check /tmp/gas-check.js
    ```
 
-6. ブラウザで確認する（6章「リリース前の確認」）。
-7. プルリクエストを作成し、CI（テスト・CSS・Gitleaks）が成功したことを確認してから `main` に取り込む。
+5. ブラウザで確認する（6章「リリース前の確認」）。
+6. プルリクエストを作成し、CI（構文・CSS・Gitleaks）が成功したことを確認してから `main` に取り込む。
 
 ### 4.3 機能を追加するとき
 
-- 新しい公開操作（GAS）：`ALLOWED_ACTIONS` と `handleRequest_` の `switch` に追加し、入力検証・日次予算（外部APIを呼ぶ場合は `fetchJson_` を使う）を必ず通す。管理操作は公開しない。テストを `test/gas.test.js` に追加する。
+- GAS の公開操作は `Code.gs` の `PUBLIC_ACTIONS` に操作名と関数を登録する。各関数で入力を検証し、外部APIの呼び出しには日次上限を管理する `fetchJson_` を使う。管理操作は公開しない。
 - 店舗の返却項目：GAS の `mapShop_` に追加し `SHOP_SCHEMA` を1つ上げる（古いキャッシュを使わないため）。画面は `openShop` に追加する。
 - 設定値（GAS）：Script Properties で追加し、`getProperty_` で読む（リクエストごとに1回まとめて読み込む仕組みのため、`props.getProperty` を直接使わない）。スプレッドシートに設定用のシートは追加しない。
 - エラーコード：`ERR_` で始まる英大文字に統一し、`js/app.js` の `ERROR_MESSAGES` に利用者向けの文言を追加する。
@@ -175,7 +177,7 @@ gourmet-map/
 | 画面のエラー | 画面に表示される「エラーコード」「識別番号」を確認。ブラウザの開発者ツールのコンソール（想定外のエラーのみ出力）・ネットワークタブ |
 | GAS のエラー | Apps Script の実行ログで識別番号（requestId）を検索。実行時間・エラー分類を確認 |
 | 停止の原因 | Apps Script エディタで `diagnose` を実行し、実行ログを見る |
-| ローカルでの GAS の動作 | `test/helpers.js` の模擬環境でテストを書いて再現する |
+| GAS の動作 | 開発用の GAS とシートを使って確認する |
 
 ## 5. GAS・GitHub Pages の反映（デプロイ）
 
@@ -196,7 +198,7 @@ gourmet-map/
 ### 5.2 GitHub Pages
 
 - `main` ブランチに取り込むと GitHub Pages に反映される（公開元のブランチ・フォルダは GitHub の Settings → Pages で確認。**要確認**）。
-- ビルド工程はない。`.nojekyll` は Jekyll の処理を無効にするためのファイルなので削除しない。
+- 公開後は CSS、JavaScript、画像、同梱ライブラリが読み込めることを確認する。
 - 反映後、ブラウザのキャッシュで古いファイルが表示される場合は再読み込み（Ctrl+F5 等）で確認する。
 
 ### 5.3 ロールバック（元に戻す）
@@ -209,11 +211,11 @@ gourmet-map/
 
 ## 6. リリース前の確認
 
-自動テスト・CI に加えて、画面は以下を確認する（画面は自動テストの対象外）。
+CI に加えて、ブラウザで以下を確認する。
 
 | 観点 | 確認内容 |
 | --- | --- |
-| 基本操作 | 規約同意 → 地点登録（住所・駅名・現在地・地図・緯度経度）→ 店舗一覧 → 絞り込み → 詳細 → 共有 → 地図 |
+| 基本操作 | 通常検索 → 地点登録（住所・駅名・現在地・地図・緯度経度）→ 店舗一覧 → 絞り込み → 詳細 → 共有 → 地図 |
 | 表示件数 | 「取得：100件（API総件数○件・上限100件に到達）」「該当○件中○件表示」が正しいこと |
 | 異常時 | オフライン、GAS 停止（`SERVICE_STOPPED`）、日次上限到達で案内が表示されること |
 | 表示設定 | ライト・ダーク・高コントラスト・文字サイズ特大、幅320pxで横スクロールが出ないこと |
@@ -221,6 +223,15 @@ gourmet-map/
 | ブラウザ | 正式対象（Windows：Chrome・Edge／macOS：Safari・Chrome・Edge／iOS・Android は実機） |
 
 アクセシビリティの自動検査（axe-core）は、ローカルで `index.html` に axe-core を読み込んで実行できる（本番ファイルには含めない）。
+
+### v1.0.1 の操作確認
+
+1. 新規ブラウザでガイドからデモを開き、開発者ツールで外部通信がないことを確認する。20件から36件まで追加表示し、3店を比較する。4店目の追加が拒否されること、再抽選で直前の店が除かれること、分析の表の合計が全該当数と一致することを確認する。
+2. デモの地図を矢印キーで動かし、「この周辺を検索」で一時地点に変更する。登録地点へ戻り、条件が復元されることを確認する。320・390・640・768・960・1024・1200・1440pxで幅、拡大時の操作とフォーカスを確認する。
+3. 開発環境の模擬APIで通常検索を遅延させ、検索途中でデモへ切り替える。遅れて届いた結果が表示されないことを確認する。正常0件、欠損、日次制限、24時間の期限切れも別々に確認する。
+4. 一時検索の座標が保存領域やバックアップに混入しないことを確認する。「地点として登録」から登録し、旧版バックアップの検証・復元、削除ダイアログのキャンセルを確認する。
+5. オンラインで初回読み込み後にオフラインで再読み込みする。デモを開いてから再接続し、通常モードに戻る。Cache Storage に外部タイルやAPI応答がないことを確認する。
+6. 静的ファイル更新時は `sw.js` の `VERSION` を変更し、追加・削除したファイルを `FILES` に反映する。更新を保留後、設定から「今すぐ更新」を実行し、保存済み地点・設定を維持して旧版の自アプリ用キャッシュだけが消えることを確認する。
 
 ## 7. 管理用スプレッドシート
 
@@ -302,7 +313,7 @@ A列から 集計日、API名、呼出数、成功数、失敗数、制限到達
 1. 提供元（リクルートWEBサービス・Geoapify）の管理画面で新しいキーを発行する。
 2. Script Properties の `HOTPEPPER_API_KEY`・`GEOAPIFY_API_KEY` を書き換える（コード・GitHub には書かない）。
 3. アプリで検索・住所検索ができることを確認し、古いキーを無効化する。
-漏洩の疑いがある場合は [SECURITY.md](../SECURITY.md) の手順に従います。
+APIキーが漏えいした可能性がある場合は、対象のキーを失効させ、再発行したキーを Script Properties に設定します。
 
 ## 10. 障害対応
 
@@ -314,7 +325,7 @@ A列から 集計日、API名、呼出数、成功数、失敗数、制限到達
 | 画面に `ERR_CONFIG` | Script Properties の APIキー | キーの期限切れ・入力ミスを修正 |
 | `recordApiUsage` が `ERR_CONFIG` で失敗 | `diagnose` の【スプレッドシート】 | IDの誤り・権限を確認。作り直す場合は `setupOperations` を実行（7.1） |
 | 画面に `ERR_TEMPORARY` が続く | 提供元の障害情報。01_API利用管理と実行ログ | 提供元の復旧待ち（5回連続失敗で5分間呼出を止める仕組みあり） |
-| 地図が出ない | OpenStreetMap・CDN の障害、ブラウザの拡張機能 | 一覧表示で全機能を利用できる（MAP-01）。案内のみ |
+| 地図が出ない | OpenStreetMap の障害や静的ファイルの欠落、ブラウザの拡張機能 | 一覧表示で全機能を利用できる（MAP-01）。案内のみ |
 
 対応の流れ：影響確認 → 必要なら停止（`SERVICE_STOPPED`）・お知らせ（`PUBLIC_NOTICE`）→ `diagnose` で原因確認 → 修正・復旧確認 → 記録。障害・リリースの記録先は管理用スプレッドシートには持たないため、記録先は**要確認**（GitHub の Issue など）。
 
@@ -351,19 +362,18 @@ A列から 集計日、API名、呼出数、成功数、失敗数、制限到達
 | --- | --- | --- |
 | 制約 | 公開 GAS は匿名で呼べるため、第三者が日次予算を使い切ると当日の検索が止まる（利用者ごとの制限は GAS では不可） | 監視で急増を検知し停止。根本対策は認証の導入（要件外） |
 | 制約 | 検索対象は近い100件のみ（全店舗を網羅しない） | 仕様（P-02） |
-| 制約 | GitHub Pages では HTTP ヘッダーを設定できない（CSP は meta、`frame-ancestors` 不可） | SECURITY.md 参照 |
+| 制約 | GitHub Pages では HTTP ヘッダーを設定できない（CSP は meta、`frame-ancestors` 不可） | 公開時の配信設定を確認する |
 | 制約 | お知らせは `PUBLIC_NOTICE` の1件のみ、予約公開・機能別の停止はできない（シート廃止に伴う） | 必要になったら Script Properties のキーを追加して対応 |
-| 技術的負債 | `js/app.js` が約3,800行の1ファイル | 画面単位（地点・検索結果・設定など）への分割を検討。分割時は index.html の読み込み順に注意 |
-| 技術的負債 | 画面（app.js・map.js・ui.js）の自動テストがない | npm を使わない方針のため、ブラウザ簡易テストの拡充か、CI 外での E2E 手順書化を検討 |
-| 改善候補 | 店舗画像なし時の画像（約250KB）・ホーム画像（約170KB）の容量 | 表示サイズに合わせて縮小・WebP 化（画質の確認が必要） |
+| 技術的負債 | `js/app.js` が約4,000行の1ファイル | 画面単位（地点・検索結果・設定など）への分割を検討。分割時は index.html の読み込み順に注意 |
+| 改善候補 | 店舗画像なし時の画像（約250KB）の容量 | 表示サイズに合わせて縮小・WebP 化（画質の確認が必要） |
 | 改善候補 | 地図のクラスタマーカーが重なるとタップ領域が24px未満になる場合がある（axe-core の target-size） | 一覧で同等の操作が可能。クラスタ半径・マーカーサイズの調整を検討 |
 | 改善候補 | Leaflet 1.9.4 の既知の脆弱性（CVE-2025-69993。本アプリの使い方では該当経路なし） | 修正版の公開を確認したら更新 |
 | 未確認 | 実環境の GAS 公開設定・シートの共有設定・GitHub Pages の公開元・実環境での `setupOperations` による自動作成・Safari/iOS/Android 実機での動作・Lighthouse・負荷試験 | 公開前に確認し、本書に結果を追記 |
 
 ## 14. 引き継ぎチェックリスト
 
-- [ ] README.md・本書・SECURITY.md・要件定義書を読んだ
-- [ ] リポジトリを取得し、`node --test "test/*.test.js"` がすべて成功した
+- [ ] README.md・本書・要件定義書を読んだ
+- [ ] リポジトリを取得し、構文チェックとブラウザでの動作確認を行った
 - [ ] ローカルで画面を起動し、6章の基本操作を確認した
 - [ ] Apps Script プロジェクト・管理用スプレッドシートのオーナー権限を受け取った（または `setupOperations` で作り直した）
 - [ ] 後任者のアカウントでトリガーを作り直し、`diagnose` で `recordApiUsage` を確認した

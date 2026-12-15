@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 640 640">
+  <defs>
+    <pattern id="town" width="160" height="160" patternUnits="userSpaceOnUse">
+      <rect width="160" height="160" fill="#eee3d3"/>
+      <path d="M0 24L160 0M0 100L160 90M9 0L21 160M94 0L81 160M130 0L151 160" stroke="#fff9ef" stroke-width="3" fill="none"/>
+    </pattern>
+  </defs>
+  <rect width="640" height="640" fill="url(#town)"/>
+  <path d="M-5 530 C220 530 403 401 500 470 S580 530 645 530" fill="none" stroke="#a4daf1" stroke-width="48"/>
+  <path d="M50 67h36v56H50zM342 211h90v37h-90zM100 298h60v55h-60zM530 122h27v63h-27zM216 407h63v45h-63zM390 535h57v45h-57z" fill="#ccdfa4"/>
+  <g fill="none" stroke="#fff9ef" stroke-width="8"><path d="M-3 156L643 292M-3 292L643 156M-3 420L643 360M-3 360L643 420M100 -5L170 645M170 -5L100 645M517 -5L451 645M451 -5L517 645M-5 578L645 578"/></g>
+  <path d="M242 -5L362 645M362 -5L242 645" fill="none" stroke="#f8c56c" stroke-width="14"/>
+  <path d="M242 -5L362 645M362 -5L242 645" fill="none" stroke="#fff9ef" stroke-width="3"/>
+  <path d="M386 0V640" stroke="#948c82" stroke-dasharray="9 4" stroke-width="4"/>
+</svg>

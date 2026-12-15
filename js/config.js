@@ -13,7 +13,7 @@
 
   window.GourmetMap.Config = Object.freeze({
     APP_NAME: "グルメマップ",
-    APP_VERSION: "1.0.0",
+    APP_VERSION: "1.0.1",
 
     // GASのデプロイURL（公開してよい値。APIキーはGASのScript Propertiesで管理）
     GAS_URL:
@@ -21,10 +21,9 @@
 
     // LocalStorage（同一オリジンの他アプリと衝突しない専用キー）
     STORAGE_KEY: "gourmet-map:v1",
-    SCHEMA_VERSION: 1,
+    SCHEMA_VERSION: 2,
 
-    // 利用規約・プライバシーポリシーの版（変更時は再同意）
-    TERMS_VERSION: "1.0.0",
+    WALK_OPTIONS: Object.freeze([0, 5, 10, 15, 20, 30]),
     PRIVACY_VERSION: "1.0.1",
 
     // 距離（SR-01／SR-02）

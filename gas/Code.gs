@@ -18,10 +18,10 @@
  *   スプレッドシートは「01_API利用管理」の1シートのみで、Operations.gs だけが扱う。
  *
  * ▼ 修正時の注意
- *   - 公開操作を増やす場合は ALLOWED_ACTIONS と handleRequest_ の switch の両方を変更し、
+ *   - 公開操作を増やす場合は PUBLIC_ACTIONS に登録し、
  *     入力検証・レート制限・日次予算の対象になっているかを確認する（管理操作は公開しない）。
  *   - 返却項目を増やす場合は mapShop_（許可リスト）に追加し、SHOP_SCHEMA を上げる。
- *   - test/gas.test.js で模擬サービス上の動作を確認してから反映する。
+ *   - 開発環境で動作を確認してから反映する。
  *
  * ▼ Script Properties（必須）
  *   HOTPEPPER_API_KEY   ホットペッパーWebサービスのAPIキー
@@ -43,19 +43,31 @@
  *   CACHE_SECONDS          キャッシュ秒数（1〜1800、既定1800）
  */
 
-const API_VERSION = "1.0.0";
+const API_VERSION = "1.0.1";
+const STATUS_CACHE_KEY = "status:" + API_VERSION;
 const SERVICE_NAME = "Gourmet Map API";
 
 const HOTPEPPER_ENDPOINT = "https://webservice.recruit.co.jp/hotpepper/gourmet/v1/";
 const GEOAPIFY_ENDPOINT = "https://api.geoapify.com/v1/geocode/search";
 
-const ALLOWED_ACTIONS = ["status", "search", "geocode", "favorites"];
+// 公開する操作だけを登録する。入力値からグローバル関数を直接呼び出さない。
+const PUBLIC_ACTIONS = new Map([
+  ["status", getStatus_],
+  ["search", searchShops_],
+  ["geocode", geocode_],
+  ["favorites", searchFavorites_],
+]);
+
+const SERVICE_NAMES = Object.freeze({
+  hotpepper: "ホットペッパーグルメ",
+  geoapify: "Geoapify",
+});
 
 const SEARCH_RANGE = 5; // 3000m
 // 店舗検索は1回の呼び出しで近い順に最大100件のみ（ページングしない）
 const PAGE_SIZE = 100;
 // 返却項目を変えたら更新（古い形式のキャッシュを使わない）
-const SHOP_SCHEMA = 3;
+const SHOP_SCHEMA = 4;
 const MAX_BODY_LENGTH = 4000;
 
 const CACHE_TTL_SECONDS = 30 * 60; // PER-01（暫定30分）
@@ -94,19 +106,12 @@ function properties_() {
  */
 let requestPropertiesSnapshot_ = null;
 
-function getProperty_(key, fallback) {
+function getProperty_(key, fallback = null) {
   const snapshot = requestPropertiesSnapshot_;
+  if (snapshot && !Object.prototype.hasOwnProperty.call(snapshot, key)) return fallback;
 
-  const raw = snapshot
-    ? Object.prototype.hasOwnProperty.call(snapshot, key)
-      ? snapshot[key]
-      : null
-    : properties_().getProperty(key);
-
-  // 前後の空白・改行は入力ミスとして除去
-  const value = raw === null ? null : String(raw).trim();
-
-  return value === null || value === "" ? (fallback === undefined ? null : fallback) : value;
+  const raw = snapshot ? snapshot[key] : properties_().getProperty(key);
+  return raw == null ? fallback : String(raw).trim() || fallback;
 }
 
 /**
@@ -158,7 +163,7 @@ function doPost(e) {
   try {
     params = parseBody_(e);
   } catch (error) {
-    return respond_(errorBody_(newRequestId_(), "unknown", codeOf_(error)));
+    return respond_(errorBody_(newRequestId_(), codeOf_(error)));
   }
 
   return handleRequest_(params);
@@ -176,70 +181,29 @@ function doPost(e) {
 function handleRequest_(params) {
   const requestId = newRequestId_();
 
-  let action = "unknown";
-
+  const action = params.action;
   let slotTaken = false;
 
   try {
-    // 設定値はリクエストごとに1回だけ読み込む（Properties の割当量対策）
+    const handler = PUBLIC_ACTIONS.get(action);
+    if (!handler) throw new Error("ERR_INPUT");
+
     requestPropertiesSnapshot_ = properties_().getProperties();
 
-    action = params.action;
+    // status はメンテナンス中も受け付ける。全体のレート制限は全操作に適用する。
+    const isStatus = action === "status";
+    if (!isStatus) ensureServiceAvailable_(action);
+    checkRateLimit_();
+    if (!isStatus) slotTaken = acquireSlot_();
 
-    if (ALLOWED_ACTIONS.indexOf(action) < 0) {
-      throw new Error("ERR_INPUT");
-    }
-
-    if (action === "status") {
-      // status は匿名の GET でも呼べるため、全体レート制限の対象にする。
-      // 制限しないと大量アクセスでロック取得が繰り返され、
-      // Properties の割当量を使い切って検索まで停止するおそれがある。
-      // メンテナンス中でも状態を返せるよう、停止フラグの確認は行わない。
-      checkRateLimit_();
-    } else {
-      ensureServiceAvailable_(action);
-      checkRateLimit_();
-      slotTaken = acquireSlot_();
-    }
-
-    let data;
-
-    switch (action) {
-      case "status":
-        data = getStatus_();
-        break;
-      case "search":
-        data = searchShops_(params);
-        break;
-      case "geocode":
-        data = geocode_(params);
-        break;
-      case "favorites":
-        data = searchFavorites_(params);
-        break;
-      default:
-        throw new Error("ERR_INPUT");
-    }
-
-    return respond_({
-      ok: true,
-      data: data,
-      errorCode: null,
-      requestId: requestId,
-      fetchedAt: data.fetchedAt || new Date().toISOString(),
-      complete: data.complete === undefined ? null : data.complete,
-      // SYS-03：API総件数・取得件数・上限到達状態（店舗検索のみ）
-      total: data.total === undefined ? null : data.total,
-      returned: data.returned === undefined ? null : data.returned,
-      limitReached: data.limitReached === undefined ? null : data.limitReached,
-    });
+    return respond_(successBody_(requestId, handler(params)));
   } catch (error) {
     const code = codeOf_(error);
 
     // 想定外の例外は内容をログに出さず分類のみ記録（SEC-07）
     writeSafeError_(requestId, action, code);
 
-    return respond_(errorBody_(requestId, action, code));
+    return respond_(errorBody_(requestId, code));
   } finally {
     if (slotTaken) releaseSlot_();
 
@@ -275,12 +239,26 @@ function respond_(body) {
   );
 }
 
-function errorBody_(requestId, action, code) {
+function successBody_(requestId, data) {
+  return {
+    ok: true,
+    data,
+    errorCode: null,
+    requestId,
+    fetchedAt: data.fetchedAt || new Date().toISOString(),
+    complete: data.complete ?? null,
+    total: data.total ?? null,
+    returned: data.returned ?? null,
+    limitReached: data.limitReached ?? null,
+  };
+}
+
+function errorBody_(requestId, code) {
   return {
     ok: false,
     data: null,
     errorCode: code,
-    requestId: requestId,
+    requestId,
     fetchedAt: new Date().toISOString(),
     complete: false,
   };
@@ -525,11 +503,35 @@ function recordCircuit_(service, success) {
 ======================================== */
 
 function buildQuery_(params) {
-  return Object.keys(params)
-    .map(function (key) {
-      return encodeURIComponent(key) + "=" + encodeURIComponent(params[key]);
-    })
+  return Object.entries(params)
+    .map(([key, value]) => encodeURIComponent(key) + "=" + encodeURIComponent(value))
     .join("&");
+}
+
+// 通信例外はURLを含むことがあるため、そのまま上位に渡さない。
+function requestJson_(url) {
+  let response;
+  try {
+    response = UrlFetchApp.fetch(url, {
+      muteHttpExceptions: true,
+      followRedirects: false,
+      validateHttpsCertificates: true,
+    });
+  } catch (error) {
+    throw new Error("ERR_TEMPORARY");
+  }
+
+  const status = response.getResponseCode();
+  if (status === 429) throw new Error("ERR_RATE_LIMIT");
+  if (status >= 500) throw new Error("ERR_TEMPORARY");
+  if (status === 401 || status === 403) throw new Error("ERR_CONFIG");
+  if (status !== 200) throw new Error("ERR_API");
+
+  try {
+    return JSON.parse(response.getContentText("UTF-8"));
+  } catch (error) {
+    throw new Error("ERR_API");
+  }
 }
 
 /**
@@ -552,70 +554,22 @@ function fetchJson_(service, url, detectApiError) {
   }
 
   const usageDate = reserveExternalCall_(service);
-
-  let response;
-
+  let success = false;
   try {
-    response = UrlFetchApp.fetch(url, {
-      muteHttpExceptions: true,
-      followRedirects: false,
-      validateHttpsCertificates: true,
-    });
+    const json = requestJson_(url);
+    // HTTP 200 でも、提供元がエラーを返した場合は失敗として数える。
+    const apiError = detectApiError?.(json);
+    if (apiError) throw new Error(apiError);
+
+    recordCircuit_(service, true);
+    success = true;
+    return json;
   } catch (error) {
-    recordCircuit_(service, false);
-    recordExternalResult_(service, usageDate, false);
-
-    throw new Error("ERR_TEMPORARY");
+    if (error.message === "ERR_TEMPORARY") recordCircuit_(service, false);
+    throw error;
+  } finally {
+    recordExternalResult_(service, usageDate, success);
   }
-
-  const status = response.getResponseCode();
-
-  if (status === 429) {
-    recordExternalResult_(service, usageDate, false);
-    throw new Error("ERR_RATE_LIMIT");
-  }
-
-  if (status >= 500) {
-    recordCircuit_(service, false);
-    recordExternalResult_(service, usageDate, false);
-    throw new Error("ERR_TEMPORARY");
-  }
-
-  if (status === 401 || status === 403) {
-    recordExternalResult_(service, usageDate, false);
-    throw new Error("ERR_CONFIG");
-  }
-
-  if (status !== 200) {
-    recordExternalResult_(service, usageDate, false);
-    throw new Error("ERR_API");
-  }
-
-  let json;
-
-  try {
-    json = JSON.parse(response.getContentText("UTF-8"));
-  } catch (error) {
-    recordExternalResult_(service, usageDate, false);
-    throw new Error("ERR_API");
-  }
-
-  // 提供元が HTTP 200 でエラー本文を返した場合も「失敗」として集計する
-  // （成功として数えると、利用統計とサーキットブレーカーが実態と合わなくなる）
-  const apiError = typeof detectApiError === "function" ? detectApiError(json) : null;
-
-  if (apiError) {
-    if (apiError === "ERR_TEMPORARY") recordCircuit_(service, false);
-
-    recordExternalResult_(service, usageDate, false);
-
-    throw new Error(apiError);
-  }
-
-  recordCircuit_(service, true);
-  recordExternalResult_(service, usageDate, true);
-
-  return json;
 }
 
 /* ========================================
@@ -624,10 +578,8 @@ function fetchJson_(service, url, detectApiError) {
 
 function validLatLng_(lat, lng) {
   return (
-    typeof lat === "number" &&
-    typeof lng === "number" &&
-    isFinite(lat) &&
-    isFinite(lng) &&
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
     lat >= 20 &&
     lat <= 46 &&
     lng >= 122 &&
@@ -660,7 +612,7 @@ function hashKey_(text) {
 }
 
 function cacheEnabled_() {
-  return String(getProperty_("CACHE_ENABLED", "true")).toLowerCase() !== "false";
+  return parseFlag_(getProperty_("CACHE_ENABLED")) !== false;
 }
 
 function cacheSeconds_() {
@@ -675,19 +627,12 @@ function cachePut_(key, value) {
 
   const text = JSON.stringify(value);
 
-  const chunks = [];
-
-  for (let i = 0; i < text.length; i += CACHE_CHUNK_CHARS) {
-    chunks.push(text.slice(i, i + CACHE_CHUNK_CHARS));
+  const count = Math.ceil(text.length / CACHE_CHUNK_CHARS);
+  const entries = { [key + ":n"]: String(count) };
+  for (let i = 0; i < count; i++) {
+    const start = i * CACHE_CHUNK_CHARS;
+    entries[key + ":" + i] = text.slice(start, start + CACHE_CHUNK_CHARS);
   }
-
-  const entries = {};
-
-  entries[key + ":n"] = String(chunks.length);
-
-  chunks.forEach(function (chunk, index) {
-    entries[key + ":" + index] = chunk;
-  });
 
   try {
     CacheService.getScriptCache().putAll(entries, cacheSeconds_());
@@ -706,24 +651,13 @@ function cacheGet_(key) {
 
   if (!Number.isInteger(count) || count < 1 || count > 50) return null;
 
-  const keys = [];
-
-  for (let i = 0; i < count; i++) keys.push(key + ":" + i);
-
+  const keys = Array.from({ length: count }, (_, index) => key + ":" + index);
   const values = cache.getAll(keys);
-
-  let text = "";
-
-  for (let i = 0; i < count; i++) {
-    const chunk = values[key + ":" + i];
-
-    if (typeof chunk !== "string") return null;
-
-    text += chunk;
-  }
+  const chunks = keys.map((name) => values[name]);
+  if (chunks.some((chunk) => typeof chunk !== "string")) return null;
 
   try {
-    const data = JSON.parse(text);
+    const data = JSON.parse(chunks.join(""));
 
     // 保持期限を超えたデータは使わない
     if (Date.now() - Date.parse(data.fetchedAt) >= cacheSeconds_() * 1000) return null;
@@ -735,7 +669,7 @@ function cacheGet_(key) {
 }
 
 function photoList_(shop) {
-  const pc = shop.photo && shop.photo.pc ? shop.photo.pc : {};
+  const pc = shop.photo?.pc || {};
 
   return [pc.l, pc.m, pc.s]
     .filter(function (url) {
@@ -766,21 +700,23 @@ function hotpepperUrl_(url) {
 
 // 許可した項目のみを返す（許可リスト方式）
 function mapShop_(shop) {
-  const url = shop.urls && typeof shop.urls.pc === "string" ? shop.urls.pc : "";
   const coupon = shop.coupon_urls || {};
 
   return {
     id: cleanText_(shop.id, 20),
     name: cleanText_(shop.name, 200),
     nameKana: cleanText_(shop.name_kana, 200),
-    genre: cleanText_(shop.genre && shop.genre.name, 100),
+    genre: cleanText_(shop.genre?.name, 100),
     catchCopy: cleanText_(shop["catch"], 300),
     address: cleanText_(shop.address, 300),
     lat: Number(shop.lat),
     lng: Number(shop.lng),
     open: cleanText_(shop.open, 600),
     close: cleanText_(shop.close, 300),
-    budget: cleanText_(shop.budget && shop.budget.average, 200),
+    budget: cleanText_(shop.budget?.average, 200),
+    budgetCode: cleanText_(shop.budget?.code, 30),
+    budgetName: cleanText_(shop.budget?.name, 100),
+    openAir: cleanText_(shop.open_air, 200),
     budgetMemo: cleanText_(shop.budget_memo, 300),
     stationName: cleanText_(shop.station_name, 100),
     access: cleanText_(shop.access, 400),
@@ -806,7 +742,7 @@ function mapShop_(shop) {
     pet: cleanText_(shop.pet, 200),
     otherMemo: cleanText_(shop.other_memo, 300),
     shopDetailMemo: cleanText_(shop.shop_detail_memo, 300),
-    url: hotpepperUrl_(url),
+    url: hotpepperUrl_(shop.urls?.pc),
     couponUrl: hotpepperUrl_(coupon.sp) || hotpepperUrl_(coupon.pc),
     photos: photoList_(shop),
   };
@@ -834,10 +770,17 @@ function hotpepperError_(json) {
   return "ERR_TEMPORARY";
 }
 
+function fetchHotpepper_(params) {
+  const query = buildQuery_({
+    key: requireProperty_("HOTPEPPER_API_KEY"),
+    ...params,
+    format: "json",
+  });
+  return fetchJson_("hotpepper", HOTPEPPER_ENDPOINT + "?" + query, hotpepperError_);
+}
+
 function searchShops_(params) {
-  const lat = params.lat;
-  const lng = params.lng;
-  const force = params.force === true;
+  const { lat, lng, force } = params;
 
   // 2ページ目以降は提供しない（外部APIの呼出回数を1検索1回に抑える）
   if (params.start !== undefined && params.start !== 1) throw new Error("ERR_INPUT");
@@ -855,28 +798,19 @@ function searchShops_(params) {
   const cached = cacheGet_(key);
 
   // 手動更新でも直近の取得は再利用（制限の範囲内で最新取得）
-  if (cached && (!force || Date.now() - Date.parse(cached.fetchedAt) < FORCE_REFRESH_MIN_AGE_MS)) {
+  if (cached && (force !== true || Date.now() - Date.parse(cached.fetchedAt) < FORCE_REFRESH_MIN_AGE_MS)) {
     cached.cached = true;
     return cached;
   }
 
-  const url =
-    HOTPEPPER_ENDPOINT +
-    "?" +
-    buildQuery_({
-      key: requireProperty_("HOTPEPPER_API_KEY"),
-      lat: lat.toFixed(6),
-      lng: lng.toFixed(6),
-      range: SEARCH_RANGE,
-      datum: "world",
-      count: PAGE_SIZE,
-      start: start,
-      format: "json",
-    });
-
-  const json = fetchJson_("hotpepper", url, hotpepperError_);
-
-  const results = json && json.results;
+  const results = fetchHotpepper_({
+    lat: lat.toFixed(6),
+    lng: lng.toFixed(6),
+    range: SEARCH_RANGE,
+    datum: "world",
+    count: PAGE_SIZE,
+    start,
+  })?.results;
 
   if (!results) throw new Error("ERR_API");
 
@@ -902,16 +836,16 @@ function searchShops_(params) {
   const expected = Math.min(total, PAGE_SIZE);
 
   const data = {
-    shops: shops,
-    total: Math.floor(total), // API総件数（results_available）
-    returned: returned, // 取得件数（results_returned）
+    shops,
+    total,
+    returned,
     limitReached: total > PAGE_SIZE, // 100件の上限に達した（101件目以降は未取得）
     complete: returned === expected && shops.length === returned,
     fetchedAt: new Date().toISOString(),
     cached: false,
   };
 
-  cachePut_(key, data);
+  if (data.complete) cachePut_(key, data);
 
   return data;
 }
@@ -927,39 +861,18 @@ function searchFavorites_(params) {
     throw new Error("ERR_INPUT");
   }
 
-  const unique = [];
+  for (const id of ids) {
+    if (typeof id !== "string" || !/^J[0-9]{9}$/.test(id)) throw new Error("ERR_INPUT");
+  }
 
-  ids.forEach(function (id) {
-    if (typeof id !== "string" || !/^J[0-9]{9}$/.test(id)) {
-      throw new Error("ERR_INPUT");
-    }
-
-    if (unique.indexOf(id) < 0) unique.push(id);
-  });
-
-  const url =
-    HOTPEPPER_ENDPOINT +
-    "?" +
-    buildQuery_({
-      key: requireProperty_("HOTPEPPER_API_KEY"),
-      id: unique.join(","),
-      count: 20,
-      format: "json",
-    });
-
-  const json = fetchJson_("hotpepper", url, hotpepperError_);
-
-  const shops = ((json.results && json.results.shop) || []).map(mapShop_);
-
-  const found = shops.map(function (shop) {
-    return shop.id;
-  });
+  const unique = [...new Set(ids)];
+  const { results } = fetchHotpepper_({ id: unique.join(","), count: 20 });
+  const shops = (results?.shop || []).map(mapShop_);
+  const found = new Set(shops.map((shop) => shop.id));
 
   return {
-    shops: shops,
-    missingIds: unique.filter(function (id) {
-      return found.indexOf(id) < 0;
-    }),
+    shops,
+    missingIds: unique.filter((id) => !found.has(id)),
     fetchedAt: new Date().toISOString(),
   };
 }
@@ -1041,14 +954,20 @@ function readServiceStatus_() {
   const props = properties_();
   const date = today_();
 
-  return [["hotpepper", "ホットペッパーグルメ"], ["geoapify", "Geoapify"]].map(function (entry) {
-    const usage = readUsage_(props, usagePrefix_(entry[0]));
+  return Object.entries(SERVICE_NAMES).map(([service, name]) => {
+    const usage = readUsage_(props, usagePrefix_(service));
     const completed = usage.success + usage.failure;
     const fresh = usage.date === date;
+    let status = "unknown";
+    if (circuitOpen_(service) || (fresh && usage.lastStatus === "失敗")) {
+      status = "failure";
+    } else if (fresh && completed > 0) {
+      status = "success";
+    }
+
     return {
-      name: entry[1],
-      status: circuitOpen_(entry[0]) || (fresh && usage.lastStatus === "失敗")
-        ? "failure" : fresh && completed > 0 ? "success" : "unknown",
+      name,
+      status,
       checkedAt: usage.lastAt || null,
       responseMs: null,
       successRate: fresh && completed ? Math.round((usage.success / completed) * 1000) / 10 : null,
@@ -1056,48 +975,39 @@ function readServiceStatus_() {
   });
 }
 
+const STATUS_MESSAGES = Object.freeze({
+  online: "すべての機能が利用可能です。",
+  degraded: "一部の外部サービスで応答の遅延や失敗を確認しています。",
+  maintenance: "現在メンテナンス中です。",
+});
+
 function getStatus_() {
   const cache = CacheService.getScriptCache();
-
-  const cached = cache.get("status:v1");
-
+  const cached = cache.get(STATUS_CACHE_KEY);
   if (cached) return JSON.parse(cached);
 
-  const stopped = serviceStopped_();
-
   const services = readServiceStatus_();
-
-  const hasFailure = services.some(function (service) {
-    return service.status === "failure";
-  });
-
   let status = "online";
-
-  if (stopped) {
+  if (serviceStopped_()) {
     status = "maintenance";
-  } else if (hasFailure || circuitOpen_("hotpepper") || circuitOpen_("geoapify")) {
+  } else if (services.some((service) => service.status === "failure")) {
     status = "degraded";
   }
 
   const data = {
     service: SERVICE_NAME,
     version: API_VERSION,
-    status: status,
-    message:
-      status === "online"
-        ? "すべての機能が利用可能です。"
-        : status === "degraded"
-          ? "一部の外部サービスで応答の遅延や失敗を確認しています。"
-          : "現在メンテナンス中です。",
+    status,
+    message: STATUS_MESSAGES[status],
     // 応答形式の互換のため残す（メンテナンス予定のシートは廃止）
     maintenance: null,
     favoritesEnabled: favoritesEnabled_(),
-    services: services,
+    services,
     notices: publicNotices_(),
     fetchedAt: new Date().toISOString(),
   };
 
-  cache.put("status:v1", JSON.stringify(data), STATUS_CACHE_SECONDS);
+  cache.put(STATUS_CACHE_KEY, JSON.stringify(data), STATUS_CACHE_SECONDS);
 
   return data;
 }

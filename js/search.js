@@ -24,20 +24,17 @@
     child: "お子様連れOK",
     freeFood: "食べ放題あり",
     softDrinkPlan: "ノンアルコール飲料プラン",
+    tatami: "座敷",
+    horigotatsu: "掘りごたつ",
+    pet: "ペット同伴",
+    english: "英語メニュー",
+    openAir: "オープンエア",
   });
 
-  // 条件と店舗データ項目の対応
+  // 条件名と店舗データの項目名が異なるのは、喫煙と飲料プランのみ。
   const CONDITION_FIELDS = Object.freeze({
-    lunch: "lunch",
-    card: "card",
-    parking: "parking",
-    nonSmoking: "nonSmoking",
+    ...Object.fromEntries(Object.keys(CONDITIONS).map((key) => [key, key])),
     smoking: "nonSmoking",
-    barrierFree: "barrierFree",
-    privateRoom: "privateRoom",
-    wifi: "wifi",
-    child: "child",
-    freeFood: "freeFood",
     softDrinkPlan: "freeDrink",
   });
 
@@ -264,7 +261,7 @@
        unknown は指定条件に合致させない。
     ==================================== */
 
-  const AMBIGUOUS = /要相談|要確認|要問合|問い合わせ|問合せ|未確認|不明|条件付|曜日による|時期による/;
+  const AMBIGUOUS = /要相談|要確認|要問合|問い合わせ|問合せ|未確認|不明|条件付|曜日による|時期による|要予約|事前|のみ|限定|場合|条件|応相談|要連絡|に限|要問|相談|確認が必要|別途|ただし|除く|制限|によって|次第/;
 
   function headOf(text) {
     // 「あり ：提携駐車場あり」→「あり」
@@ -279,6 +276,12 @@
     }
 
     const head = headOf(text);
+    if (AMBIGUOUS.test(text)) return "unknown";
+    if (["tatami", "horigotatsu", "pet", "english", "openAir"].includes(condition)) {
+      if (/なし|無し|不可|非対応|できません|お断り|禁止|ng/.test(text)) return "no";
+      return /^(?:ぺっと同伴|同伴|英語めにゅー|おーぷんえあ|座敷|掘りごたつ)?(?:あり|有り|有|可|利用可|対応|対応可|ok|歓迎|可能|利用可能)[。!]*$/.test(text)
+        ? "yes" : "unknown";
+    }
 
     // 禁煙・喫煙情報
     if (condition === "nonSmoking") {
@@ -310,7 +313,7 @@
 
     // 非アルコール提供が明示された飲料プランのみ肯定
     if (condition === "softDrinkPlan") {
-      if (head === "なし") return "no";
+      if (/なし|無し|不可|非対応|除外|ありません/.test(text)) return "no";
 
       // normalize() でカタカナはひらがなに変換済み
       if (/そふとどりんく|のんある/.test(text)) {
@@ -342,34 +345,48 @@
 
   const collator = new Intl.Collator("ja");
 
-  function matches(shop, filters, favoriteSet) {
-    if (!Number.isFinite(shop.distanceM) || shop.distanceM > filters.radiusM) {
-      return false;
-    }
+  function radius(filters) {
+    if (filters.rangeMode !== "walk") return filters.radiusM;
+    return filters.walkMinutes ? filters.walkMinutes * C.WALK_SPEED_M_PER_MIN : C.MAX_RADIUS_M;
+  }
 
-    // ジャンルはOR（null は全ジャンル、空配列は0件）
-    if (filters.genreNames !== null && !filters.genreNames.includes(shop.genre)) {
-      return false;
-    }
+  function rangeText(filters) {
+    if (filters.rangeMode !== "walk") return formatDistance(radius(filters)) + "以内";
+    return filters.walkMinutes ? "概算徒歩" + filters.walkMinutes + "分以内" : "概算徒歩・指定なし";
+  }
 
+  function budgets(shops) {
+    const items = new Map();
+    for (const { budgetCode: code, budgetName: name } of shops) {
+      if (code && name) items.set(code, { code, name });
+    }
+    return [...items.values()].sort((a, b) => a.code.localeCompare(b.code));
+  }
+
+  function hasCondition(shop, key) {
+    return classify(conditionValue(shop, key), key) === "yes";
+  }
+
+  // 全店舗に共通の条件は、絞り込みの開始時に一度だけ準備する。
+  function createMatcher(filters, favoriteIds) {
     const keyword = normalize(filters.keyword);
+    const maxDistance = radius(filters);
+    const favorites = new Set(favoriteIds);
+    const budgets = new Set(filters.budgets?.map((item) => item.code));
 
-    if (
-      keyword &&
-      !normalize(shop.name).includes(keyword) &&
-      !normalize(shop.nameKana).includes(keyword)
-    ) {
-      return false;
-    }
+    return (shop) => {
+      if (!Number.isFinite(shop.distanceM) || shop.distanceM > maxDistance) return false;
+      if (filters.favoriteOnly && !favorites.has(shop.id)) return false;
 
-    if (filters.favoriteOnly && !favoriteSet.has(shop.id)) {
-      return false;
-    }
+      // ジャンルと予算は各グループ内でOR。ジャンルの null は全選択、空配列は0件。
+      if (filters.genreNames !== null && !filters.genreNames.includes(shop.genre)) return false;
+      if (budgets.size && (!shop.budgetName || !budgets.has(shop.budgetCode))) return false;
 
-    // 異なる条件はAND
-    return filters.conditions.every(
-      (condition) => classify(conditionValue(shop, condition), condition) === "yes",
-    );
+      if (keyword && !normalize(shop.name).includes(keyword) && !normalize(shop.nameKana).includes(keyword)) {
+        return false;
+      }
+      return filters.conditions.every((key) => hasCondition(shop, key));
+    };
   }
 
   function sortShops(shops, sort) {
@@ -399,45 +416,31 @@
   }
 
   function filter(shops, filters, favoriteIds = []) {
-    const favoriteSet = new Set(favoriteIds);
-
-    const result = shops.filter((shop) => matches(shop, filters, favoriteSet));
-
+    const result = shops.filter(createMatcher(filters, favoriteIds));
     return sortShops(result, filters.sort);
   }
 
-  /**
-   * 絞り込みの候補ごとの件数（選ぶ前に結果の件数が分かるようにする）
-   * - ジャンル：ジャンル以外の条件を満たす店舗を、ジャンル名ごとに数える（OR条件のため）
-   * - 設備条件：現在の条件にその条件を加えた場合の件数（AND条件のため）
-   */
+  // ジャンルは複数選択できるので、ジャンル以外の条件で絞り込んでから数える。
   function genreCounts(shops, filters, favoriteIds = []) {
-    const favoriteSet = new Set(favoriteIds);
-    const base = { ...filters, genreNames: null };
+    const matches = createMatcher({ ...filters, genreNames: null }, favoriteIds);
     const counts = new Map();
-
     for (const shop of shops) {
-      if (shop.genre && matches(shop, base, favoriteSet)) {
-        counts.set(shop.genre, (counts.get(shop.genre) || 0) + 1);
-      }
+      if (!shop.genre || !matches(shop)) continue;
+      counts.set(shop.genre, (counts.get(shop.genre) || 0) + 1);
     }
-
     return counts;
   }
 
+  // 設備はAND条件。現在の該当店舗のうち、追加の条件を満たす店舗だけを数える。
   function conditionCounts(shops, filters, favoriteIds = []) {
-    const favoriteSet = new Set(favoriteIds);
+    const matched = shops.filter(createMatcher(filters, favoriteIds));
     const counts = new Map();
-
-    for (const condition of Object.keys(CONDITIONS)) {
-      const conditions = filters.conditions.includes(condition)
-        ? filters.conditions
-        : [...filters.conditions, condition];
-      const next = { ...filters, conditions };
-
-      counts.set(condition, shops.filter((shop) => matches(shop, next, favoriteSet)).length);
+    for (const key of Object.keys(CONDITIONS)) {
+      const count = filters.conditions.includes(key)
+        ? matched.length
+        : matched.filter((shop) => hasCondition(shop, key)).length;
+      counts.set(key, count);
     }
-
     return counts;
   }
 
@@ -446,19 +449,14 @@
     ==================================== */
 
   function isDefaultFilters(filters) {
-    return (
-      !filters.keyword &&
-      filters.radiusM === C.MAX_RADIUS_M &&
-      filters.genreNames === null &&
-      filters.conditions.length === 0 &&
-      !filters.favoriteOnly
-    );
+    return countActiveFilters(filters) === 0;
   }
 
   function countActiveFilters(filters) {
     return (
       (filters.keyword ? 1 : 0) +
-      (filters.radiusM !== C.MAX_RADIUS_M ? 1 : 0) +
+      (filters.rangeMode === "walk" || filters.radiusM !== C.MAX_RADIUS_M ? 1 : 0) +
+      (filters.budgets?.length ? 1 : 0) +
       (filters.genreNames !== null ? 1 : 0) +
       filters.conditions.length +
       (filters.favoriteOnly ? 1 : 0)
@@ -467,7 +465,8 @@
 
   // 条件を表示用の短い文字列の配列で返す（距離・ジャンル・店名・設備・お気に入りの順）
   function filterParts(filters) {
-    const descriptions = [`${formatDistance(filters.radiusM)}以内`];
+    const descriptions = [rangeText(filters)];
+    if (filters.budgets?.length) descriptions.push("ディナー予算 " + filters.budgets.map((b) => b.name).join("・"));
 
     if (filters.genreNames === null) {
       descriptions.push("全ジャンル");
@@ -548,6 +547,7 @@
   }
 
   GM.Search = Object.freeze({
+    radius, rangeText, budgets,
     CONDITIONS,
     CONDITION_FIELDS,
     distance,

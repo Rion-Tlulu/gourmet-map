@@ -4,7 +4,6 @@
  * - GAS は HTTP ステータスでエラーを返せないため、応答本文の ok / errorCode で判定する。
  * - プリフライト（CORS の事前確認）を避けるため Content-Type は text/plain で送信する。
  *   no-cors には変更しないこと（応答を読めなくなる）。
- * - 利用規約への同意前は status 以外を送信しない（利用者の座標・入力を外部へ送らない）。
  * 依存：config.js・storage.js
  */
 (function (GM) {
@@ -145,9 +144,8 @@
       throw new Error("ERR_CONFIG");
     }
 
-    // 規約同意前は利用者データを外部送信しない
-    if (action !== "status" && !GM.Storage.hasConsent()) {
-      throw new Error("ERR_CONSENT");
+    if (GM.Storage.isDemo()) {
+      throw new Error("ERR_DISABLED");
     }
 
     if (!navigator.onLine) {
@@ -155,12 +153,14 @@
     }
 
     for (let attempt = 0; attempt <= C.MAX_RETRIES; attempt++) {
-      if (options.signal?.aborted) {
+      if (GM.Storage.isDemo() || options.signal?.aborted) {
         throw abortError();
       }
 
       try {
-        return await requestOnce(action, params, options.signal);
+        const data = await requestOnce(action, params, options.signal);
+        if (GM.Storage.isDemo() || options.signal?.aborted) throw abortError();
+        return data;
       } catch (error) {
         if (
           error.name === "AbortError" ||
@@ -190,8 +190,8 @@
 
   // 現在地は明示操作時のみ一度だけ取得し、継続追跡しない（LOC-03／PRV-01）
   function getCurrentPosition() {
-    if (!GM.Storage.hasConsent()) {
-      return Promise.reject(new Error("ERR_CONSENT"));
+    if (GM.Storage.isDemo()) {
+      return Promise.reject(new Error("ERR_DISABLED"));
     }
 
     return new Promise((resolve, reject) => {

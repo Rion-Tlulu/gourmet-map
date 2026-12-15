@@ -3,12 +3,12 @@
  *
  * 処理の流れ：
  *   initialize()（ファイル末尾）→ bindEvents() でイベント登録 → navigate() で画面表示
- *   → 規約同意済みなら changeLocation() → fetchRestaurants() で店舗取得 → renderResults()
+ *   → changeLocation() → fetchRestaurants() で店舗取得 → renderResults()
  *
- * - 画面はハッシュ（#home・#results など）で切り替える。画面名は PAGES を参照。
+ * - 画面はハッシュ（#guide・#results など）で切り替える。画面名は PAGES を参照。
  * - 状態は state にまとめて保持する。店舗データは端末に保存せず、24時間で破棄する。
  * - エラーは run() で捕捉し、ERROR_MESSAGES の文言とエラーコードを表示する。
- * 依存：config・storage・api・search・map・ui（index.html の読み込み順）
+ * 依存モジュールの読み込み順は index.html を参照。
  */
 (function (GM) {
   "use strict";
@@ -40,7 +40,10 @@
     data: "データ管理",
     status: "お知らせ・システムステータス",
     help: "ヘルプ・FAQ",
-    terms: "利用規約",
+    guide: "使い方ガイド",
+    compare: "店舗比較",
+    stats: "集計・分析",
+    pwa: "ホーム画面に追加・オフライン",
     privacy: "プライバシーポリシー",
     licenses: "外部サービス・ライセンス",
     about: "このアプリについて",
@@ -69,6 +72,7 @@
     child: "children",
     freeFood: "bowl-food",
     softDrinkPlan: "glass-water",
+    tatami: "border-all", horigotatsu: "chair", pet: "paw", english: "language", openAir: "sun",
   });
 
   const ERROR_MESSAGES = Object.freeze({
@@ -106,7 +110,6 @@
     ERR_BACKUP_FORMAT:
       "バックアップファイルの形式が正しくありません。既存データは変更していません。",
     ERR_BACKUP_SIZE: "ファイルサイズが大きすぎます（5MBまで）。",
-    ERR_CONSENT: "利用規約への同意が必要です。",
     ERR_MAINTENANCE: "現在メンテナンス中のため利用できません。",
     ERR_DISABLED: "この機能は現在利用できません。",
     ERR_MAP: "地図を表示できません。一覧表示や座標入力をご利用ください。",
@@ -185,6 +188,12 @@
 
     previewShopId: null,
   };
+
+  const discovery = GM.createDiscovery(state, {
+    run, go, hideMapPreview, shopImage, openShop, distanceText, changeLocation, renderResults,
+    valid: hasValidData, editor: openLocationEditor, clearError, applyAppearance, renderSettings,
+    checkStatus: () => run(() => checkSystemStatus({ silent: true })),
+  });
 
   const themeMedia = matchMedia("(prefers-color-scheme: dark)");
   const wideMedia = matchMedia("(min-width: 1024px) and (min-height: 540px)");
@@ -281,10 +290,6 @@
         console.error(error);
       }
 
-      if (errorCode(error) === "ERR_CONSENT") {
-        openConsent();
-        return;
-      }
 
       const message = errorText(error);
 
@@ -374,7 +379,7 @@
   }
 
   function hasValidData() {
-    return Boolean(state.result) && dataAge() < C.DATA_TTL_MS;
+    return Boolean(state.result) && (S.isDemo() || dataAge() < C.DATA_TTL_MS);
   }
 
   function hasFreshData() {
@@ -384,6 +389,7 @@
   function cloneFilters(filters) {
     return {
       ...filters,
+      budgets: filters.budgets.map((b) => ({ ...b })),
       genreNames: filters.genreNames === null ? null : [...filters.genreNames],
       conditions: [...filters.conditions],
     };
@@ -427,7 +433,7 @@
   }
 
   function shopUrl(shop) {
-    return safeUrl(shop?.url, C.SHOP_URL_DOMAINS);
+    return S.isDemo() || !navigator.onLine ? null : safeUrl(shop?.url, C.SHOP_URL_DOMAINS);
   }
 
   // 店舗座標のみを渡す（SH-02／PRV-03）
@@ -453,6 +459,11 @@
       },
     });
 
+    if (S.isDemo()) {
+      image.src = shop.demoImage || "./assets/images/no-image-shop.png";
+      wrapper.append(image);
+      return wrapper;
+    }
     const sources = (shop.photos || [])
       .map((url) => safeUrl(url, C.IMAGE_DOMAINS))
       .filter(Boolean);
@@ -460,7 +471,7 @@
     let index = 0;
 
     function next() {
-      if (index < sources.length) {
+      if (!S.isDemo() && index < sources.length) {
         image.src = sources[index++];
         return;
       }
@@ -508,7 +519,7 @@
 
   // URLの「#」以降を画面名として返す。
   // 「#%E0」のような不正なエンコードは decodeURIComponent が例外を投げ、
-  // 起動処理（規約同意・店舗取得）が止まるため、ホームとして扱う。
+  // 起動処理（店舗取得）が止まるため、ホームとして扱う。
   function currentHash() {
     try {
       return decodeURIComponent(location.hash.slice(1)) || "results";
@@ -521,8 +532,10 @@
     document.querySelectorAll("[data-nav]").forEach((node) => {
       const target = node.dataset.nav;
 
+      if (target === "favorites") node.hidden = !persistentFavoritesEnabled();
       const active = target === state.page ||
-        (target === "settings" && ["data", "help", "terms", "privacy", "licenses", "status", "about"].includes(state.page));
+        (target === "results" && ["guide", "compare", "stats"].includes(state.page)) ||
+        (target === "settings" && ["data", "help", "pwa", "privacy", "licenses", "status", "about"].includes(state.page));
 
       if (active) {
         node.setAttribute("aria-current", "page");
@@ -545,6 +558,9 @@
       page = "results";
     }
 
+    if (S.isDemo() && ["data", "status"].includes(page)) page = "settings";
+    if (page === "favorites" && !persistentFavoritesEnabled()) page = "results";
+
     if (!Object.hasOwn(PAGES, page)) {
       page = "results";
       state.view = "list";
@@ -553,6 +569,8 @@
     const changed = state.page !== page;
 
     state.page = page;
+    document.body.classList.toggle("is-guide", page === "guide");
+    if (changed) GM.Insights.clear();
     if (changed && page !== "favorites") closeShare(false);
     if (changed && page !== "locations") {
       M.hideLocationOverview();
@@ -576,6 +594,8 @@
     }
 
     switch (page) {
+      case "compare":
+      case "stats":
       case "results":
         syncFilterControls();
         renderResults();
@@ -617,7 +637,7 @@
 
       UI.announce(`${PAGES[page]}を表示しました`);
     }
-    if (dataSection) focusSection($(dataSection));
+    if (dataSection && page === "data") focusSection($(dataSection));
   }
 
   function go(page) {
@@ -631,46 +651,6 @@
   }
 
   /* ====================================
-       05. 初回利用・規約同意（SCR-01／LEGAL-01）
-    ==================================== */
-
-  function openConsent() {
-    if (UI.isOpen("consent-modal")) return;
-
-    $("consent-checkbox").checked = false;
-    $("accept-consent").disabled = true;
-    document.body.classList.add("gm-needs-consent");
-    UI.showModal("consent-modal");
-  }
-
-  async function acceptConsent() {
-    if (!$("consent-checkbox").checked) return;
-
-    S.acceptConsent();
-
-    await afterModalHidden("consent-modal");
-    document.body.classList.remove("gm-needs-consent");
-
-    UI.toast("ご利用ありがとうございます。まずは地点を登録しましょう。", "success");
-
-    run(() => checkSystemStatus({ silent: true }));
-
-    if (!S.getActiveLocation()) {
-      openLocationEditor();
-    } else {
-      await changeLocation();
-    }
-  }
-
-  function requireConsent() {
-    if (S.hasConsent()) return true;
-
-    openConsent();
-
-    return false;
-  }
-
-  /* ====================================
        06. 地点の表示（SCR-02／SCR-07）
     ==================================== */
 
@@ -680,9 +660,11 @@
 
   function renderHeaderLocations() {
     const data = S.load();
-    const active = data.locations.find((item) => item.id === data.appSettings.activeLocationId);
+    const active = discovery.current();
+    $("temp-banner").hidden = !discovery.isTemporary();
+    $("quick-save-preset").disabled = !active || discovery.isTemporary();
 
-    $("header-location-label").textContent = active?.label || "地点未登録";
+    $("header-location-label").textContent = active?.label || "未選択";
 
     const menu = $("header-location-menu");
 
@@ -749,8 +731,8 @@
     const list = $("location-list");
 
     list.replaceChildren();
-    const current = S.getActiveLocation();
-    const canShowMap = Boolean(current) && S.hasConsent() && M.isAvailable();
+    const current = discovery.current();
+    const canShowMap = Boolean(current) && M.isAvailable();
     $("location-overview").hidden = !canShowMap;
     if (canShowMap) {
       $("selected-place-name").replaceChildren(icon("location-dot"), current.label);
@@ -774,7 +756,7 @@
     }
 
     for (const item of data.locations) {
-      const isActive = item.id === data.appSettings.activeLocationId;
+      const isActive = item.id === current?.id;
       const meta = sourceMeta(item.source);
 
       list.append(
@@ -800,7 +782,7 @@
           el(
             "div",
             { className: "gm-list-actions" },
-            actionButton("この地点を使う", () => selectLocation(item.id, { showResults: true }),
+            actionButton(isActive ? "使用中" : "この地点を使う", () => selectLocation(item.id, { showResults: true }),
               `gm-btn gm-btn-sm gm-location-use ${isActive ? "gm-btn-primary" : "gm-btn-soft"}`,
               isActive ? "check" : "location-dot"),
             actionButton("編集", (event) => openLocationEditor(item, event.currentTarget), "gm-btn gm-btn-outline gm-btn-sm", "pen"),
@@ -819,13 +801,13 @@
   }
 
   async function selectLocation(id, options = {}) {
-    if (!requireConsent()) return;
 
     S.selectLocation(id);
+    discovery.clearTemporary();
 
     renderLocationViews();
 
-    const current = S.getActiveLocation();
+    const current = discovery.current();
 
     UI.toast(`「${current.label}」を選択しました`, "info");
 
@@ -839,7 +821,7 @@
     ==================================== */
 
   async function changeLocation() {
-    const current = S.getActiveLocation();
+    const current = discovery.current();
     const key = locationKey(current);
     const changed = key !== state.locationKey;
 
@@ -849,6 +831,9 @@
     state.favoriteLoading = false;
 
     if (changed) {
+      discovery.reset();
+      M.hideRestaurants();
+      clearError();
       state.editingPreset = null;
       state.controller?.abort();
       state.generation++;
@@ -860,7 +845,7 @@
       state.result = null;
       state.locationKey = key;
       state.refreshPaused = false;
-      state.filters = current ? S.getFilters(current.id) : S.defaultFilters();
+      if (!discovery.isTemporary()) state.filters = current ? S.getFilters(current.id) : S.defaultFilters();
       state.visibleCount = C.DISPLAY_COUNT;
       resetListScroll();
 
@@ -876,7 +861,7 @@
       return;
     }
 
-    if (changed && S.hasConsent()) {
+    if (changed) {
       await fetchRestaurants();
     } else {
       renderResults();
@@ -921,8 +906,9 @@
 
     if (isSearch) {
       $("address-query-label").textContent = method === "station" ? "駅名を入力" : "住所を入力";
-      $("address-query").placeholder =
-        method === "station" ? "例：東京駅、梅田" : "例：東京都千代田区丸の内1-9-1";
+      $("address-query").placeholder = S.isDemo()
+        ? (method === "station" ? "例：ひなた駅" : "例：ひなた町")
+        : method === "station" ? "例：東京駅、梅田" : "例：東京都千代田区丸の内1-9-1";
       $("location-candidates").replaceChildren();
       $("candidate-title").hidden = true;
     }
@@ -983,7 +969,7 @@
 
     const center = valid
       ? { lat, lng }
-      : S.getActiveLocation() || C.DEFAULT_CENTER;
+      : discovery.current() || C.DEFAULT_CENTER;
 
     try {
       M.showLocationPicker(center, onPickerSelect);
@@ -995,14 +981,20 @@
     }
   }
 
-  function openLocationEditor(item = null, trigger) {
-    if (!requireConsent()) return;
-    if (state.page !== "locations") go("locations");
+  function openLocationEditor(item = null, trigger, temporary = false, promote = false) {
+    state.temporaryEditor = temporary;
+    $("temp-register").hidden = !temporary;
+    $("location-name").closest(".gm-editor-name").hidden = temporary;
+    $("location-name").required = !temporary;
+    const back = temporary ? "検索に戻る" : "地点管理に戻る";
+    $("location-back").querySelector("span").textContent = back;
+    $("location-back").setAttribute("aria-label", back);
+    $("preview-coords").disabled = !M.isAvailable();
 
     state.locationController?.abort();
     state.locationGeneration++;
 
-    state.editingLocationId = item?.id || null;
+    state.editingLocationId = promote ? null : item?.id || null;
 
     state.selectedCandidate = item
       ? {
@@ -1019,6 +1011,13 @@
 
     $("location-title").textContent = item ? "登録地点を編集" : "新しい地点を登録";
     $("save-location").replaceChildren(icon(item ? "check" : "location-dot"), item ? "保存する" : "登録する");
+    if (temporary) {
+      $("location-title").textContent = "一時検索";
+      $("save-location").replaceChildren(icon("magnifying-glass"), "保存せず検索する");
+    } else if (promote) {
+      $("location-title").textContent = "地点として登録";
+      $("save-location").replaceChildren(icon("plus"), "登録する");
+    }
     $("search-address").disabled = false;
     $("candidate-title").hidden = true;
     $("location-name").value = item?.label || "";
@@ -1034,14 +1033,14 @@
 
     setFieldMessage(
       "location-message",
-      item ? "名称のみの変更では店舗情報を再取得しません。位置を変更すると再取得します。" : "",
+      temporary ? "再読み込みで破棄されます。登録地点・プリセットは変更しません。" : item && !promote ? "名称のみの変更では店舗情報を再取得しません。位置を変更すると再取得します。" : "",
     );
 
     showCoordError(null);
 
     M.hideLocationPicker();
 
-    setLocationMethod(item ? methodForSource(item.source) : "address");
+    setLocationMethod(item ? methodForSource(item.source) : S.isDemo() ? "map" : "address");
 
     UI.showModal("location-modal", { trigger });
   }
@@ -1104,7 +1103,8 @@
     $("search-address").disabled = true;
 
     try {
-      const result = await A.geocode(query, mode, {
+      const result = S.isDemo() ? { candidates: GM.Demo.initialData().locations.filter(
+        (p) => (p.label + p.address).includes(query)) } : await A.geocode(query, mode, {
         signal: state.locationController.signal,
       });
 
@@ -1198,13 +1198,6 @@
   function onCoordinateInput() {
     const { lat, lng } = readCoordinates();
 
-    const bothEntered = $("latitude").value !== "" && $("longitude").value !== "";
-
-    if (!bothEntered) {
-      showCoordError(null);
-      return;
-    }
-
     const code = S.coordinateError(lat, lng);
 
     showCoordError(code);
@@ -1223,7 +1216,7 @@
 
     const nameError = $("location-name-error");
 
-    if (!name) {
+    if (!name && !state.temporaryEditor) {
       nameError.textContent = "地点名を入力してください。";
       nameError.hidden = false;
       $("location-name").setAttribute("aria-invalid", "true");
@@ -1248,6 +1241,10 @@
     const matches = candidate && candidate.lat === lat && candidate.lng === lng;
     const editing = Boolean(state.editingLocationId);
 
+    if (state.temporaryEditor) {
+      await afterModalHidden("location-modal");
+      return discovery.useTemporary({ ...(matches ? candidate : { source: "manual" }), lat, lng });
+    }
     const saved = S.saveLocation({
       id: state.editingLocationId,
       label: name,
@@ -1260,11 +1257,12 @@
 
     await afterModalHidden("location-modal");
 
+    if (!editing) discovery.clearTemporary();
     UI.toast(editing ? `「${saved.label}」を更新しました` : `「${saved.label}」を登録しました`);
 
     renderLocationViews();
 
-    if (!editing && S.getLocations().length === 1) {
+    if (!editing) {
       // 初回利用フロー：保存 → 店舗取得 → 店舗一覧
       go("results");
     }
@@ -1306,14 +1304,14 @@
     ==================================== */
 
   function updateRefreshButtons() {
-    $("refresh-results").disabled = state.loading;
+    $("refresh-results").hidden = S.isDemo();
+    $("refresh-results").disabled = state.loading || !navigator.onLine;
     $("refresh-results").setAttribute("aria-busy", String(state.loading));
   }
 
   async function fetchRestaurants(options = {}) {
-    if (!requireConsent()) return;
 
-    const current = S.getActiveLocation();
+    const current = discovery.current();
 
     if (!current) {
       openLocationEditor();
@@ -1346,7 +1344,7 @@
     UI.announce("店舗情報を取得しています。");
 
     try {
-      const result = await Q.fetchNearby(current, {
+      const result = S.isDemo() ? GM.Demo.nearby(current) : await Q.fetchNearby(current, {
         force: options.force === true,
         signal: state.controller.signal,
         onProgress(progress) {
@@ -1359,15 +1357,18 @@
       });
 
       // 地点が切り替わった後の古い応答は破棄
-      if (generation !== state.generation || key !== locationKey(S.getActiveLocation())) {
+      if (generation !== state.generation || key !== locationKey(discovery.current())) {
         return;
       }
 
       let keptOld = false;
 
-      if (result.fetchedAt && (result.complete || !hasValidData())) {
+      if (result.fetchedAt && (result.complete || !hasValidData() || !state.shops.length)) {
         state.shops = result.shops;
         state.result = result;
+        discovery.clearDraw();
+        discovery.scheduleExpiry();
+        hideMapPreview();
         state.visibleCount = C.DISPLAY_COUNT;
       } else if (hasValidData()) {
         // 取得済みの有効データを維持
@@ -1405,7 +1406,7 @@
 
         state.loadError =
           result.errorCode === "ERR_PARTIAL"
-            ? { code: "ERR_PARTIAL", requestId: result.requestId }
+            ? { code: "ERR_PARTIAL", requestId: result.requestId, keptOld }
             : null;
 
         UI.announce(
@@ -1547,9 +1548,10 @@
       container.append(
         stateCard({
           type: "location",
-          title: "地点が登録されていません",
-          message: "住所・駅名・現在地・地図などから、探したい場所を登録してください。",
+          title: "検索する地点を選んでください",
+          message: "住所・駅名・現在地・緯度経度・地図から選べます。登録せずに一時検索もできます。",
           actions: [
+            actionButton("一時検索", (event) => openLocationEditor(null, event.currentTarget, true), "gm-btn gm-btn-outline-primary", "magnifying-glass"),
             actionButton("地点を登録する", (event) => openLocationEditor(null, event.currentTarget), "gm-btn gm-btn-primary gm-btn-sm", "plus"),
           ],
         }),
@@ -1561,11 +1563,13 @@
       container.append(
         stateCard({
           type: "loading",
-          title: "通信中…",
+          title: "店舗情報を取得中…",
           message: "お店を探しています。",
           progress: progressBar(state.progress),
         }),
       );
+      container.append(el("div", { className: "gm-two", attrs: { "aria-hidden": "true" } },
+        Array.from({ length: 4 }, () => el("div", { className: "gm-skeleton gm-card" }))));
       applyProgressWidth(container);
       return;
     }
@@ -1589,11 +1593,14 @@
         container.append(
           stateCard({
             type: "error",
-            title: "データの取得に失敗しました",
+            title: "店舗情報を取得できませんでした",
             message: errorText(error),
-            actions: RETRYABLE_ERRORS.includes(state.loadError.code)
-              ? [actionButton("再試行", () => fetchRestaurants({ force: true }), "gm-btn gm-btn-outline-primary gm-btn-sm", "rotate")]
-              : [],
+            actions: [
+              ...(RETRYABLE_ERRORS.includes(state.loadError.code)
+                ? [actionButton("再試行", () => fetchRestaurants({ force: true }), "gm-btn gm-btn-primary", "rotate")] : []),
+              actionButton("デモで試す", discovery.demo, "gm-btn gm-btn-outline-primary", "flask"),
+              actionButton("ヘルプを見る", () => go("help"), "gm-btn gm-btn-outline", "circle-question"),
+            ],
           }),
         );
       } else if (!state.loading) {
@@ -1601,7 +1608,7 @@
           stateCard({
             type: "info",
             title: "店舗情報は未取得です",
-            message: S.hasConsent() ? "「店舗情報を取得」を押してください。" : "利用規約への同意後に取得できます。",
+            message: "「店舗情報を取得」を押してください。",
             actions: [actionButton("店舗情報を取得", () => fetchRestaurants({ force: true }), "gm-btn gm-btn-primary gm-btn-sm", "rotate")],
           }),
         );
@@ -1610,7 +1617,7 @@
     }
 
     // 部分取得（ERR_PARTIAL：完了扱いにしない）
-    if (!state.result.complete && !state.loading) {
+    if ((!state.result.complete || state.loadError?.code === "ERR_PARTIAL") && !state.loading) {
       container.append(
         el(
           "div",
@@ -1619,10 +1626,10 @@
           el(
             "div",
             { className: "tw-flex-1" },
-            el("p", { className: "tw-m-0 tw-font-semibold", text: "一部の情報のみ表示しています" }),
+            el("p", { className: "tw-m-0 tw-font-semibold", text: state.loadError?.keptOld ? "更新時に情報が欠けていたため前回の結果を表示しています" : "一部の情報のみ表示しています" }),
             el("p", {
               className: "tw-m-0 tw-text-sm",
-              text: `取得済み ${state.result.received}件 / 全${state.result.total ?? "不明"}件。不足している店舗は表示されていません。（ERR_PARTIAL${state.loadError?.requestId ? `／識別番号：${state.loadError.requestId}` : ""}）`,
+              text: state.loadError?.keptOld ? "再試行するか、時間をおいて更新してください。（ERR_PARTIAL）" : `取得済み ${state.result.received}件 / 全${state.result.total ?? "不明"}件。不足している店舗は表示されていません。（ERR_PARTIAL${state.loadError?.requestId ? `／識別番号：${state.loadError.requestId}` : ""}）`,
             }),
           ),
           actionButton("再試行", () => fetchRestaurants({ force: true }), "gm-btn gm-btn-outline gm-btn-sm", "rotate"),
@@ -1630,7 +1637,7 @@
       );
     }
 
-    if (!visible.length && !state.loading) {
+    if (!visible.length && !state.loading && state.loadError?.code !== "ERR_PARTIAL") {
       const noShops = state.shops.length === 0;
 
       const genreNone = Array.isArray(state.filters.genreNames) && state.filters.genreNames.length === 0;
@@ -1649,7 +1656,7 @@
               ? "取得済みの100件の中に該当するお店はありません"
               : "該当するお店が見つかりません",
           message: noShops
-            ? "ホットペッパーグルメで取得できる店舗がありませんでした。別の地点をお試しください。"
+            ? "この地点から3km以内の店舗は取得できませんでした。別の地点をお試しください。"
             : (genreNone
                 ? "ジャンルが1つも選択されていません。ジャンルを選択してください。"
                 : "条件を変えて、再度検索してください。") + (scopeNote ? " " + scopeNote : ""),
@@ -1763,7 +1770,7 @@
   function createCard(shop, context = "results") {
     const isFavoritePage = context === "favorites";
     const name = shop.name || "店舗名なし";
-    const heart = heartButton(shop, () => {
+    const heart = persistentFavoritesEnabled() && heartButton(shop, () => {
       if (isFavoritePage) {
         if (state.sharedShop?.id === shop.id) closeShare(false);
         renderFavorites();
@@ -1793,7 +1800,7 @@
       shop.catchCopy ? el("p", { className: "gm-shop-catch", text: shop.catchCopy }) : null,
       shopLine("location-dot", "住所", displayAddress(shop.address), "gm-shop-address gm-clamp-1"),
       shopLine("person-walking", "距離", distanceText(shop), "gm-shop-distance"),
-      featureTags(shop),
+
     );
 
     // 営業時間などはカードでは要約表示（全文は詳細モーダルとツールチップで確認できる）
@@ -1807,13 +1814,13 @@
       return item;
     };
     const facts = el("ul", { className: "gm-shop-facts gm-info-list" },
-      factItem("moon", "夜の予算", shop.budget, 1),
+      factItem("moon", "ディナー予算", shop.budget || shop.budgetName, 1),
       factItem("clock", "営業時間", Q.formatOpenHours(shop.open), 2),
       shop.stationName ? factItem("train-subway", "最寄り駅", shop.stationName, 1) : null,
       factItem("calendar-xmark", "定休日", shop.close, 1),
     );
     const actions = el("div", { className: "gm-card-actions" },
-      isFavoritePage && shopUrl(shop)
+      !isFavoritePage ? discovery.compareButton(shop) : shopUrl(shop)
         ? actionButton("共有", (event) => openShare(shop, event.currentTarget, true), "gm-btn gm-btn-soft gm-btn-sm", "share-nodes")
         : null,
       details,
@@ -1822,7 +1829,7 @@
       className: "gm-shop-card" + (state.previewShopId === shop.id && !isFavoritePage ? " is-selected" : ""),
       dataset: { shopId: shop.id },
       attrs: { "aria-label": name },
-    }, shopImage(shop, "card"), body, el("div", { className: "gm-shop-foot" }, facts, actions));
+    }, shopImage(shop, "card"), body, el("div", { className: "gm-shop-foot" }, facts, featureTags(shop), actions));
 
     return el("li", {}, article);
   }
@@ -1844,7 +1851,13 @@
     ==================================== */
 
   function expireIfNeeded() {
-    if (state.result && dataAge() >= C.DATA_TTL_MS) {
+    if (!S.isDemo() && state.result && dataAge() >= C.DATA_TTL_MS) {
+      $("budget-options").replaceChildren();
+      $("genre-options").replaceChildren();
+      discovery.reset();
+      state.filtered = [];
+      state.draft = null;
+      UI.hideOffcanvas("filter-sheet");
       state.shops = [];
       state.result = null;
 
@@ -1863,10 +1876,15 @@
       chips.push({ label: `「${filters.keyword}」`, remove: () => (filters.keyword = "") });
     }
 
-    if (filters.radiusM !== C.MAX_RADIUS_M) {
+    for (const budget of filters.budgets) {
+      chips.push({ label: budget.name, remove: () => {
+        filters.budgets = filters.budgets.filter((b) => b.code !== budget.code);
+      } });
+    }
+    if (filters.rangeMode === "walk" || filters.radiusM !== C.MAX_RADIUS_M) {
       chips.push({
-        label: `${Q.formatDistance(filters.radiusM)}以内`,
-        remove: () => (filters.radiusM = C.MAX_RADIUS_M),
+        label: Q.rangeText(filters),
+        remove: () => Object.assign(filters, { rangeMode: "distance", radiusM: C.MAX_RADIUS_M, walkMinutes: 0 }),
       });
     }
 
@@ -1949,7 +1967,7 @@
   function renderResults(fitMap = true) {
     expireIfNeeded();
 
-    const current = S.getActiveLocation();
+    const current = discovery.current();
 
     const filtered = Q.filter(state.shops, state.filters, favoriteIds());
 
@@ -1957,26 +1975,25 @@
 
     state.filtered = filtered;
 
-    $("result-count").textContent = `該当${filtered.length}件中${visible.length}件表示`;
+    $("result-count").textContent = !state.result ? (state.loading ? "店舗情報を取得中…" : state.loadError ? "取得失敗" : "未取得") : `該当${filtered.length}件中${visible.length}件表示`;
     $("page-results").classList.toggle("is-map-view", state.view === "map");
     $("map-unavailable-note").hidden = state.view !== "map" || M.isAvailable();
-    $("search-map-radius").textContent = `半径${Q.formatDistance(state.filters.radiusM)}`;
+    $("search-map-radius").textContent = `半径${Q.formatDistance(Q.radius(state.filters))}`;
     renderQuickGenres();
 
     const updatedAt = state.result ? formatDate(state.result.fetchedAt) : "";
-    $("last-updated").textContent = updatedAt ? `取得日時 ${updatedAt.slice(5, 16)}` : "未取得";
+    $("last-updated").textContent = updatedAt ? `取得日時 ${updatedAt.slice(5, 16)} JST` : "未取得";
     $("last-updated").title = updatedAt ? `取得日時 ${updatedAt}（日本時間）` : "";
 
     // 取得状況：上限到達（正常）は表示しない。部分取得（ERR_PARTIAL）のみ件数を案内する
     const status = $("acquisition-status");
-    const limitReached = Boolean(state.result?.complete && state.result.limited);
 
-    if (!state.result || limitReached) {
+    if (!state.result) {
       status.replaceChildren();
     } else if (!state.result.complete) {
       status.textContent = `部分取得：${state.result.received} / ${Math.min(state.result.total ?? C.MAX_SHOPS, C.MAX_SHOPS)}件（API総件数 ${state.result.total ?? "不明"}件）`;
     } else {
-      status.textContent = `取得：${state.result.received}件（API総件数 ${state.result.total}件）`;
+      status.textContent = "取得" + state.result.received + "件";
     }
 
     status.title = "";
@@ -1995,6 +2012,7 @@
     $("show-list").setAttribute("aria-pressed", String(state.view === "list"));
     $("show-map").setAttribute("aria-pressed", String(state.view === "map"));
 
+    discovery.refreshSelection();
     renderMap(current, filtered, fitMap);
   }
 
@@ -2004,7 +2022,6 @@
     const showMap =
       onResults &&
       Boolean(current) &&
-      S.hasConsent() &&
       M.isAvailable() &&
       (wideMedia.matches || state.view === "map");
 
@@ -2028,7 +2045,7 @@
     }
 
     try {
-      M.showRestaurants(current, filtered, state.filters.radiusM, favoriteIds(), openShop, fitMap, showMapPreview);
+      M.showRestaurants(current, filtered, Q.radius(state.filters), favoriteIds(), openShop, fitMap, showMapPreview);
     } catch {
       $("map-panel").hidden = true;
       $("list-panel").hidden = false;
@@ -2089,7 +2106,7 @@
       el(
         "div",
         { className: "gm-map-preview-actions" },
-        heartButton(shop),
+        persistentFavoritesEnabled() && heartButton(shop),
         details,
       ),
       el(
@@ -2146,6 +2163,7 @@
   }
 
   function openShop(shop, trigger) {
+    if (state.page !== "favorites" && !hasValidData()) return renderResults();
     closeShare(false);
     state.currentShop = shop;
     state.shopFavoriteChanged = false;
@@ -2153,7 +2171,9 @@
     $("shop-hero").replaceChildren(shopImage(shop, "hero"));
     $("shop-title").replaceChildren(icon("utensils"), shop.name || "店舗名なし");
 
-    renderShopFavorite(shop);
+    if (persistentFavoritesEnabled()) renderShopFavorite(shop);
+    $("detail-compare").replaceChildren(discovery.compareButton(shop));
+    discovery.refreshSelection(true);
 
     $("shop-genres").replaceChildren(
       el("li", {}, el("span", { className: "gm-chip gm-chip-genre", text: shop.genre || "ジャンル情報なし" })),
@@ -2162,10 +2182,25 @@
     $("shop-catch").textContent = shop.catchCopy || "";
     $("shop-catch").hidden = !shop.catchCopy;
 
+    renderShopInfo(shop);
+    renderShopFeatures(shop);
+    renderShopDetails(shop);
+    renderShopActions(shop);
+
+    UI.showModal("shop-modal", {
+      trigger,
+      fallbackFocus: () => focusShopCard(shop.id),
+    });
+  }
+
+  function renderShopInfo(shop) {
+    const budget = [...new Set([shop.budget, shop.budgetName].filter(Boolean))].join(" ／ ");
+    const walk = shop.walkingMinutes ? "約" + shop.walkingMinutes + "分（直線距離換算）" : "";
     $("shop-info").replaceChildren(
       infoItem("location-dot", "住所", displayAddress(shop.address)),
-      infoItem("person-walking", "距離", distanceText(shop)),
-      infoItem("moon", "夜の予算", shop.budget),
+      infoItem("ruler", "直線距離", Q.formatDistance(shop.distanceM)),
+      infoItem("person-walking", "概算徒歩時間", walk),
+      infoItem("moon", "ディナー予算", budget ? budget + "（掲載情報）" : ""),
     );
     $("shop-basic").replaceChildren(
       infoItem("clock", "営業時間", Q.formatOpenHours(shop.open)),
@@ -2173,19 +2208,27 @@
       infoItem("train-subway", "最寄り駅", shop.stationName),
       infoItem("person-walking", "交通アクセス", shop.access),
     );
+  }
+
+  function renderShopFeatures(shop) {
     const features = [
       ["utensils", "ランチ", shop.lunch], ["credit-card", "カード", shop.card],
       ["car", "駐車場", shop.parking], ["ban-smoking", "禁煙・喫煙", shop.nonSmoking],
       ["wheelchair", "バリアフリー", shop.barrierFree], ["users", "総席数", shop.capacity],
       ["door-closed", "個室", shop.privateRoom], ["wifi", "Wi-Fi", shop.wifi],
-      ["child", "お子様連れ", shop.child], ["mug-saucer", "飲み放題", shop.freeDrink],
+      ["child", "お子様連れ", shop.child], ["mug-saucer", "飲料プラン", Q.classify(shop.freeDrink, "softDrinkPlan") === "yes" ? shop.freeDrink : ""],
+      ["border-all", "座敷", shop.tatami], ["chair", "掘りごたつ", shop.horigotatsu],
+      ["paw", "ペット同伴", shop.pet], ["language", "英語メニュー", shop.english],
+      ["sun", "オープンエア", shop.openAir],
       ["layer-group", "食べ放題", shop.freeFood],
     ];
     $("shop-features").replaceChildren(...features.map(([glyph, title, value]) =>
       el("li", { className: "gm-feature" }, icon(glyph), el("strong", { text: title }),
         el("span", { text: String(value ?? "").trim() || "情報なし" })),
     ));
+  }
 
+  function renderShopDetails(shop) {
     // 店舗情報を分類ごとの表で表示（行見出し th・分類見出しは rowgroup）
     const detailGroups = [
       [
@@ -2206,8 +2249,6 @@
         "席・設備",
         [
           ["宴会最大人数", shop.partyCapacity],
-          ["座敷", shop.tatami],
-          ["掘りごたつ", shop.horigotatsu],
           ["貸切", shop.charter],
         ],
       ],
@@ -2215,8 +2256,6 @@
         "サービス",
         [
           ["コース", shop.course],
-          ["英語メニュー", shop.english],
-          ["ペット同伴", shop.pet],
         ],
       ],
       [
@@ -2251,24 +2290,41 @@
     $("shop-fetched").textContent = state.result?.fetchedAt
       ? `情報取得日時：${formatDate(state.result.fetchedAt)}（営業時間・定休日は変更されている場合があります）`
       : "";
+  }
 
+  function renderShopActions(shop) {
     const url = shopUrl(shop);
     $("toggle-share").hidden = !url;
     const actions = $("shop-actions");
+    actions.replaceChildren();
+
+    if (S.isDemo() || !navigator.onLine) {
+      const text = S.isDemo()
+        ? "デモモード｜架空の店舗です。共有・外部リンクは利用できません。"
+        : "オフラインです。接続後に店舗詳細を開き直してください。";
+      actions.append(el("p", { className: "gm-notice", text }));
+      return;
+    }
+
+    if (url) actions.append(externalLink("ホットペッパーで開く", url, "arrow-up-right-from-square"));
     const mapsUrl = googleMapsUrl(shop);
-    const couponUrl = safeUrl(shop.couponUrl, C.SHOP_URL_DOMAINS);
+    if (mapsUrl) actions.append(externalLink("店舗位置をGoogleマップで開く", mapsUrl, "map"));
 
-    actions.replaceChildren(
-      el("span", { className: "gm-shop-source-note" }, icon("circle-info"), "営業情報は掲載情報です"),
-    );
-    if (url) actions.append(externalLink("ホットペッパーで開く", url, "arrow-up-right-from-square", "gm-btn gm-btn-primary"));
-    if (mapsUrl) actions.append(externalLink("Google マップで開く", mapsUrl, "arrow-up-right-from-square", "gm-btn gm-btn-outline-primary"));
-    if (couponUrl) actions.append(externalLink("クーポン", couponUrl, "ticket"));
+    const origin = discovery.current();
+    const route = actionButton("徒歩経路を確認", () => {
+      if (S.isDemo() || !navigator.onLine) return;
+      // 詳細を開いた後に検索地点が変わった場合は、古い座標を送信しない。
+      const key = locationKey(origin);
+      if (key !== state.locationKey || key !== locationKey(discovery.current())) return;
 
-    UI.showModal("shop-modal", {
-      trigger,
-      fallbackFocus: () => focusShopCard(shop.id),
-    });
+      const href = GM.Insights.walkingUrl(origin, shop);
+      if (href) window.open(href, "_blank", "noopener,noreferrer");
+    }, "gm-btn gm-btn-primary", "person-walking");
+    route.disabled = ![origin, shop].every((p) => p && S.validCoordinates(p.lat, p.lng));
+    actions.append(route, el("p", {
+      className: "gm-route-note",
+      text: "徒歩経路を開いたときだけ、検索起点と店舗の座標をGoogle マップへ送信します。実際の経路・時間は移動先でご確認ください。",
+    }));
   }
 
   function focusShopCard(shopId) {
@@ -2284,12 +2340,18 @@
     return false;
   }
 
+  function setDetailInert(value) {
+    for (const node of document.querySelectorAll("#shop-modal .modal-header, #shop-actions, #shop-modal .modal-body > :not(#detail-share-slot)")) {
+      node.inert = value;
+    }
+  }
+
   function closeShare(restoreFocus = true) {
+    setDetailInert(false);
     $("shop-share-panel").hidden = true;
     $("favorite-share-slot").parentElement.classList.remove("has-share");
     $("toggle-share").setAttribute("aria-expanded", "false");
     $("share-url").value = "";
-    $("share-qr-image").removeAttribute("src");
     const trigger = state.shareTrigger;
     const shop = state.sharedShop;
     state.sharedShop = null;
@@ -2313,17 +2375,15 @@
       el("p", { className: "gm-list-title", text: shop.name || "店舗名なし" }),
       el("p", { className: "gm-list-sub" }, icon("location-dot"), shop.address || "情報なし"),
     ));
-    $("share-qr-area").hidden = true;
-    $("share-qr").setAttribute("aria-expanded", "false");
     $("share-url-field").hidden = true;
     $("shop-message").textContent = "";
     $("share-native").parentElement.hidden = !(
       typeof navigator.share === "function" &&
       (typeof navigator.canShare !== "function" || navigator.canShare({ url }))
     );
-    $("share-qr").parentElement.hidden = typeof window.qrcode !== "function";
     $("toggle-share").setAttribute("aria-expanded", String(!inFavorites));
     panel.hidden = false;
+    if (!inFavorites) setDetailInert(true);
     $("share-title").focus();
   }
 
@@ -2333,7 +2393,7 @@
     if (!url) throw new Error("ERR_SHARE");
 
     try {
-      await navigator.share({ url });
+      await navigator.share({ url, title: state.sharedShop.name, text: [state.sharedShop.name, state.sharedShop.address].filter(Boolean).join(" ") });
 
       $("shop-message").textContent = "共有メニューを開きました。";
     } catch (error) {
@@ -2371,44 +2431,6 @@
     $("shop-message").textContent = "リンクを選択した状態にしました。コピーしてご利用ください。";
   }
 
-  function shareLine() {
-    const url = shopUrl(state.sharedShop);
-
-    if (!url) throw new Error("ERR_SHARE");
-
-    window.open(
-      "https://social-plugins.line.me/lineit/share?url=" + encodeURIComponent(url),
-      "_blank",
-      "noopener,noreferrer",
-    );
-  }
-
-  function toggleQr() {
-    const area = $("share-qr-area");
-    const button = $("share-qr");
-
-    if (!area.hidden) {
-      area.hidden = true;
-      button.setAttribute("aria-expanded", "false");
-      return;
-    }
-
-    const url = shopUrl(state.sharedShop);
-
-    if (!url || typeof window.qrcode !== "function") throw new Error("ERR_SHARE");
-
-    const qr = window.qrcode(0, "M");
-
-    qr.addData(url);
-    qr.make();
-
-    $("share-qr-image").src = qr.createDataURL(5, 2);
-    $("share-qr-image").alt = `「${state.sharedShop.name}」の店舗ページのQRコード`;
-
-    area.hidden = false;
-    button.setAttribute("aria-expanded", "true");
-  }
-
   /* ====================================
        14. 絞り込み（SCR-11／SR-03〜11）
     ==================================== */
@@ -2417,16 +2439,17 @@
     $("keyword").value = state.filters.keyword;
     $("sort").value = state.filters.sort;
 
-    $("search-radius").value = state.filters.radiusM;
+    $("search-radius").value = state.filters.rangeMode === "walk" ? "w" + state.filters.walkMinutes : state.filters.radiusM;
     $("quick-lunch").setAttribute("aria-pressed", String(state.filters.conditions.includes("lunch")));
   }
 
   function saveCurrentFilters() {
-    const current = S.getActiveLocation();
+    const current = discovery.current();
 
     state.filters = S.cleanFilters(state.filters);
 
-    if (current) {
+    discovery.clearDraw();
+    if (current && !discovery.isTemporary()) {
       S.saveFilters(current.id, {
         ...state.filters,
         favoriteOnly: persistentFavoritesEnabled() && state.filters.favoriteOnly,
@@ -2496,7 +2519,7 @@
     const all = state.filters.genreNames === null;
     const selected = state.filters.genreNames || [];
     const counts = Q.genreCounts(state.shops, state.filters, favoriteIds());
-    const totalCount = [...counts.values()].reduce((sum, value) => sum + value, 0);
+    const totalCount = Q.filter(state.shops, { ...state.filters, genreNames: null }, favoriteIds()).length;
     // 一覧の上には件数の多いジャンルを最大8件（選択中は必ず表示）。残りは絞り込み画面で選ぶ
     const ordered = orderedGenres(selected);
     const shown = ordered.filter((genre, index) => index < QUICK_GENRE_LIMIT || selected.includes(genre));
@@ -2542,32 +2565,25 @@
       state.result ? `取得済み${state.shops.length}件から絞り込み` : "店舗情報を取得すると条件を適用できます",
     );
 
-    const count = state.result ? Q.filter(state.shops, state.draft, favoriteIds()).length : null;
-
+    const ids = favoriteIds();
+    const count = state.result ? Q.filter(state.shops, state.draft, ids).length : null;
     $("filter-result-count").textContent = count === null ? "" : `${count}件`;
     $("filter-apply-label").textContent = count === null ? "条件を適用" : `${count}件を表示`;
 
-    updateOptionCounts();
+    updateOptionCounts("genre-options", Q.genreCounts(state.shops, state.draft, ids));
+    updateOptionCounts("condition-options", Q.conditionCounts(state.shops, state.draft, ids));
   }
 
-  // 候補ごとの件数を更新する（入力欄は作り直さず、フォーカスを保つ）
-  function updateOptionCounts() {
+  // 入力欄を作り直さずに件数を更新し、フォーカスを保つ。
+  function updateOptionCounts(id, counts) {
     const ready = Boolean(state.result);
-    const genreCounts = Q.genreCounts(state.shops, state.draft, favoriteIds());
-    const conditionCounts = Q.conditionCounts(state.shops, state.draft, favoriteIds());
-
-    $("genre-options").querySelectorAll("label").forEach((label) => {
-      const count = genreCounts.get(label.querySelector("input").value) || 0;
-      label.querySelector(".gm-opt-count").replaceChildren(ready ? countBadge(count) : "");
-      label.classList.toggle("is-empty", ready && count === 0);
-    });
-
-    $("condition-options").querySelectorAll("label").forEach((label) => {
+    for (const label of $(id).querySelectorAll("label")) {
       const input = label.querySelector("input");
-      const count = conditionCounts.get(input.value) || 0;
+      const count = counts.get(input.value) || 0;
+      const selectedCondition = id === "condition-options" && input.checked;
       label.querySelector(".gm-opt-count").replaceChildren(ready ? countBadge(count) : "");
-      label.classList.toggle("is-empty", ready && count === 0 && !input.checked);
-    });
+      label.classList.toggle("is-empty", ready && count === 0 && !selectedCondition);
+    }
   }
 
   function renderGenreOptions() {
@@ -2589,10 +2605,6 @@
         );
       }),
     );
-
-    $("genre-options").querySelectorAll("input").forEach((input) => {
-      input.checked = state.draft.genreNames === null || saved.includes(input.value);
-    });
 
     updateGenreNote();
   }
@@ -2639,7 +2651,49 @@
     );
   }
 
+  function updateRange() {
+    const walk = state.draft.rangeMode === "walk";
+    $("walk-options").hidden = $("walk-description").hidden = !walk;
+    $("distance-options").hidden = walk;
+    $("walk-description").textContent = "直線距離換算：" + Q.radius(state.draft) + "m以内（80m/分）";
+  }
+
+  function renderBudgetOptions() {
+    const selected = state.draft.budgets;
+    const options = new Map([...selected, ...Q.budgets(state.shops)].map((item) => [item.code, item]));
+    const labels = [null, ...options.values()].map((item) => {
+      const checked = item ? selected.some((budget) => budget.code === item.code) : !selected.length;
+      const input = el("input", {
+        attrs: { type: "checkbox", value: item?.code || "", checked },
+        on: { change: () => toggleBudget(item, input.checked) },
+      });
+      return el("label", { className: "gm-toggle-chip" }, input, item?.name || "指定なし");
+    });
+    $("budget-options").replaceChildren(...labels);
+  }
+
+  function toggleBudget(item, checked) {
+    const selected = state.draft.budgets;
+    if (!item) state.draft.budgets = [];
+    else if (checked) state.draft.budgets = [...selected, item];
+    else state.draft.budgets = selected.filter((budget) => budget.code !== item.code);
+
+    renderBudgetOptions();
+    const inputs = $("budget-options").querySelectorAll("input");
+    const code = item?.code || "";
+    [...inputs].find((input) => input.value === code)?.focus();
+  }
+
   function renderFilterControls() {
+    $("range-" + state.draft.rangeMode).checked = true;
+    $("walk-options").replaceChildren(...C.WALK_OPTIONS.flatMap((n) => [
+      el("input", { className: "btn-check", attrs: { type: "radio", name: "walk-time", value: n,
+        id: "walk-" + n, checked: state.draft.walkMinutes === n } }),
+      el("label", { attrs: { for: "walk-" + n }, text: n ? n + "分以内" : "指定なし" }),
+    ]));
+    updateRange();
+    renderBudgetOptions();
+    $("favorite-only").closest(".gm-switch-row").hidden = !persistentFavoritesEnabled();
     $("filter-keyword").value = state.draft.keyword;
     const sortRadio = document.querySelector(`[name="filter-sort"][value="${state.draft.sort}"]`);
     if (sortRadio) sortRadio.checked = true;
@@ -2661,10 +2715,10 @@
 
     // 「他◯ジャンル」から開いた場合はジャンル欄を表示する。
     // 動きを抑える設定では表示完了が同期で通知されるため、表示より先に登録する。
-    if (section === "genre") {
+    if (section === "genre" || section === "budget") {
       $("filter-sheet").addEventListener("shown.bs.offcanvas", () => {
-        $("genre-section").scrollIntoView({ block: "start" });
-        $("genre-options").querySelector("input")?.focus({ preventScroll: true });
+        $(section + "-options").parentElement.scrollIntoView({ block: "start" });
+        $(section + "-options").querySelector("input")?.focus({ preventScroll: true });
       }, { once: true });
     }
 
@@ -2721,7 +2775,6 @@
     $("favorite-persistence-note").hidden = persistent;
     state.favoriteResult = null;
 
-    if (!requireConsent()) return;
     if (!persistent) {
       renderFavorites();
       return;
@@ -2743,7 +2796,7 @@
     );
 
     try {
-      const result = await Q.fetchFavorites(S.getActiveLocation(), ids, {
+      const result = await Q.fetchFavorites(discovery.current(), ids, {
         signal: state.favoriteController.signal,
       });
 
@@ -2763,7 +2816,7 @@
       shops: [], missingIds: [], failedIds: [],
     };
     if (state.favoriteLoading && !state.favoriteResult) return;
-    const location = S.getActiveLocation();
+    const location = discovery.current();
     const byId = new Map([...state.sessionFavorites.values()].map(({ shop }) =>
       [shop.id, Q.withDistance(shop, location)],
     ));
@@ -2904,7 +2957,7 @@
     ==================================== */
 
   async function savePreset() {
-    const current = S.getActiveLocation();
+    const current = discovery.current();
 
     if (!current) {
       openLocationEditor();
@@ -2935,11 +2988,17 @@
     if (focus) $("preset-name").focus();
   }
 
+  function presetFilters() {
+    if (state.editingPreset && !$("preset-replace").checked) return state.editingPreset.filters;
+    return state.filters;
+  }
+
   function renderPresetSummary() {
-    const filters = $("preset-replace").checked ? state.filters : state.editingPreset?.filters || state.filters;
-    $("preset-location-name").textContent = S.getActiveLocation()?.label || "地点未登録";
+    const filters = presetFilters();
+    $("preset-location-name").textContent = discovery.current()?.label || "地点未登録";
     $("preset-genres").textContent = filters.genreNames === null ? "すべて" : filters.genreNames.join("・") || "未選択";
-    $("preset-radius").textContent = `${Q.formatDistance(filters.radiusM)}以内`;
+    $("preset-radius").textContent = Q.rangeText(filters);
+    $("preset-budget").textContent = filters.budgets.map((b) => b.name).join("・") || "指定なし";
     $("preset-conditions").textContent = [
       ...filters.conditions.map((key) => Q.CONDITIONS[key]),
       filters.favoriteOnly ? "お気に入りのみ" : "",
@@ -2948,16 +3007,14 @@
   }
 
   function saveInlinePreset() {
-    const current = S.getActiveLocation();
+    const current = discovery.current();
     const name = $("preset-name").value.trim();
-    if (!current || !name) {
+    if (!current || discovery.isTemporary() || !name) {
       $("preset-name").setCustomValidity("プリセット名を入力してください。");
       $("preset-name").reportValidity();
       return;
     }
-    const item = state.editingPreset;
-    const filters = item && !$("preset-replace").checked ? item.filters : state.filters;
-    S.savePreset(current.id, name, filters, item?.presetId);
+    S.savePreset(current.id, name, presetFilters(), state.editingPreset?.presetId);
     showPresetForm();
     renderPresets();
     UI.toast(`「${name}」を保存しました`);
@@ -2990,7 +3047,8 @@
   }
 
   function renderPresets() {
-    const current = S.getActiveLocation();
+    const current = discovery.isTemporary() ? null : discovery.current();
+    $("add-preset").disabled = !current;
     const list = $("preset-list");
 
     if (!state.editingPreset || state.editingPreset.locationId !== current?.id) showPresetForm();
@@ -3007,8 +3065,8 @@
           {},
           stateCard({
             type: "location",
-            title: "地点が登録されていません",
-            message: "プリセットは地点ごとに保存されます。",
+            title: discovery.isTemporary() ? "一時検索中です" : "地点が登録されていません",
+            message: "プリセットは登録地点ごとに保存されます。登録地点に戻るか、一時検索地点を登録してください。",
           }),
         ),
       );
@@ -3117,9 +3175,10 @@
 
     $("high-contrast").checked = settings.contrast;
     $("reduce-motion").checked = settings.reduceMotion;
-    $("auto-refresh").checked = settings.autoRefreshEnabled;
+    $("auto-refresh").disabled = S.isDemo();
+    $("auto-refresh").checked = !S.isDemo() && settings.autoRefreshEnabled;
     $("refresh-interval").value = String(settings.interval);
-    $("refresh-interval").disabled = !settings.autoRefreshEnabled;
+    $("refresh-interval").disabled = S.isDemo() || !settings.autoRefreshEnabled;
   }
 
   function saveSettingsForm() {
@@ -3135,7 +3194,7 @@
     applyAppearance();
     renderSettings();
 
-    UI.announce("設定を保存しました。");
+    UI.announce(S.isDemo() ? "デモ中の表示設定を変更しました。" : "設定を保存しました。");
   }
 
   /* ====================================
@@ -3165,9 +3224,37 @@
 
     if (!ok) return;
 
-    S.exportBackup();
+    S.exportBackup({
+      locations: $("include-locations").checked,
+      filters: $("include-filters").checked,
+      settings: $("include-settings").checked,
+    });
 
     UI.toast("バックアップを作成しました");
+  }
+
+  async function readBackup(file) {
+    if (file.size > C.MAX_BACKUP_BYTES) throw new Error("ERR_BACKUP_SIZE");
+    return S.parseBackup(await file.text());
+  }
+
+  async function previewBackup() {
+    const input = $("backup-file");
+    const file = input.files[0];
+    const preview = $("backup-preview");
+    preview.textContent = "";
+    $("import-backup").disabled = true;
+    if (!file) return;
+
+    try {
+      const data = await readBackup(file);
+      // 読み込み中にファイルが変更された場合は古い結果を表示しない。
+      if (file !== input.files[0]) return;
+      preview.textContent = `✓ 形式確認済み　登録地点${data.locations.length}件・プリセット${data.presets.length}件`;
+      $("import-backup").disabled = false;
+    } catch (error) {
+      if (file === input.files[0]) preview.textContent = errorText(error);
+    }
   }
 
   async function importBackup() {
@@ -3181,12 +3268,8 @@
       return;
     }
 
-    if (file.size > C.MAX_BACKUP_BYTES) {
-      throw new Error("ERR_BACKUP_SIZE");
-    }
-
-    // 事前に検証し、内容を確認してから反映
-    const parsed = S.parseBackup(await file.text());
+    const parsed = await readBackup(file);
+    if (file !== $("backup-file").files[0]) return;
 
     const ok = await UI.confirm({
       title: "バックアップの復元",
@@ -3205,9 +3288,11 @@
 
     const report = S.applyBackup(parsed, mode);
 
-    state.locationKey = null;
-
+    discovery.clearTemporary();
+    state.locationKey = undefined;
+    $("backup-preview").textContent = "";
     $("backup-file").value = "";
+    $("import-backup").disabled = true;
 
     applyAppearance();
     renderSettings();
@@ -3313,6 +3398,10 @@
   }
 
   async function checkSystemStatus(options = {}) {
+    if (S.isDemo() || !navigator.onLine) return;
+    state.statusController?.abort();
+    const controller = new AbortController();
+    state.statusController = controller;
     const badge = $("system-status-badge");
 
     if (!options.silent) {
@@ -3321,7 +3410,8 @@
     }
 
     try {
-      const result = await A.getStatus();
+      const result = await A.getStatus({ signal: controller.signal });
+      if (controller.signal.aborted) return;
 
       state.serverStatus = result && typeof result === "object" ? result : null;
       state.serverFavoritesEnabled = result?.favoritesEnabled === true;
@@ -3339,6 +3429,7 @@
 
       if (!options.silent) UI.toast("システムの状態を確認しました", "info");
     } catch (error) {
+      if (controller.signal.aborted) return;
       state.serverStatus = {
         status: "unknown",
         message: `GASに接続できないため状態を確認できません（${errorCode(error)}）。`,
@@ -3349,18 +3440,16 @@
     }
 
     renderStatus();
+    updateNav();
 
     if (state.page === "results") renderResults(false);
     if (state.page === "favorites") run(loadFavorites);
   }
 
   function renderAbout() {
-    const consent = S.load().consent;
 
     $("app-version").textContent = C.APP_VERSION;
-    $("terms-version").textContent = C.TERMS_VERSION;
     $("privacy-version").textContent = C.PRIVACY_VERSION;
-    $("consent-date").textContent = consent?.acceptedAt ? `${formatDate(consent.acceptedAt)}（JST）` : "未同意";
   }
 
   /* ====================================
@@ -3368,17 +3457,17 @@
     ==================================== */
 
   async function autoRefresh() {
-    expireIfNeeded();
+    if (!S.isDemo() && state.result && !hasValidData()) renderResults(false);
     if (pruneSessionFavorites() && state.page === "favorites") renderFavorites();
 
     if (
       document.hidden ||
       !navigator.onLine ||
-      !S.hasConsent() ||
+      S.isDemo() ||
       state.loading ||
       state.refreshPaused ||
       UI.isOpen("location-modal") ||
-      !S.getActiveLocation()
+      !discovery.current()
     ) {
       return;
     }
@@ -3388,7 +3477,13 @@
     if (!settings.autoRefreshEnabled) return;
 
     if (Date.now() - state.lastAttempt >= settings.interval * 60000) {
-      await fetchRestaurants({ reason: "auto" });
+      const refresh = () => fetchRestaurants({ reason: "auto" });
+      if (navigator.locks) {
+        await navigator.locks.request("gourmet-map-refresh", { ifAvailable: true }, (lock) => {
+          if (lock) return refresh();
+          state.lastAttempt = Date.now();
+        });
+      } else await refresh();
     }
   }
 
@@ -3397,13 +3492,52 @@
     ==================================== */
 
   function bindEvents() {
+    bindNavigationEvents();
+    bindResultEvents();
+    bindFilterEvents();
+    bindShopEvents();
+    bindLocationEvents();
+    bindPresetEvents();
+    bindSettingsEvents();
+    bindBackupEvents();
+    bindResetEvents();
+    bindWindowEvents();
+  }
+
+  // run で同期エラーと非同期エラーを共通のメッセージに変換する。
+  function onClick(id, handler) {
+    $(id).addEventListener("click", (event) => run(() => handler(event)));
+  }
+
+  function onSubmit(id, handler) {
+    $(id).addEventListener("submit", (event) => {
+      event.preventDefault();
+      run(handler);
+    });
+  }
+
+  function bindNavigationEvents() {
     window.addEventListener("hashchange", () => run(() => navigate(currentHash())));
     document.querySelector(".skip-link").addEventListener("click", (event) => {
       event.preventDefault();
       scrollPageTop();
       $("main-content").focus({ preventScroll: true });
     });
+  }
 
+  function showMoreResults() {
+    const before = state.visibleCount;
+    state.visibleCount += C.DISPLAY_COUNT;
+    renderResults(false);
+    UI.announce(`${Math.min(state.visibleCount, state.filtered.length)}件まで表示しました。`);
+
+    // 追加した最初の店舗から読み進められるようにする。
+    const card = $("restaurant-list").children[before];
+    card?.scrollIntoView({ block: "start" });
+    card?.querySelector('[data-action="details"]')?.focus();
+  }
+
+  function bindResultEvents() {
     let keywordTimer;
     $("keyword").addEventListener("input", () => {
       clearTimeout(keywordTimer);
@@ -3417,84 +3551,74 @@
       }, C.SEARCH_DEBOUNCE_MS);
     });
 
-    // 検索結果
-    $("refresh-results").addEventListener("click", () =>
-      run(() => fetchRestaurants({ force: true })),
-    );
+    onClick("refresh-results", () => fetchRestaurants({ force: true }));
+    onClick("show-list", () => go("results"));
+    onClick("show-map", () => go("map"));
+    onClick("load-more", showMoreResults);
 
-    $("show-list").addEventListener("click", () => go("results"));
-    $("show-map").addEventListener("click", () => go("map"));
-
-    $("load-more").addEventListener("click", () =>
-      run(() => {
-        const before = state.visibleCount;
-
-        state.visibleCount += C.DISPLAY_COUNT;
-
-        renderResults(false);
-
-        UI.announce(`${Math.min(state.visibleCount, state.filtered.length)}件まで表示しました。`);
-
-        // 追加された最初の店舗は、店名から読み始められる位置に出す。
-        const card = $("restaurant-list").children[before];
-        card?.scrollIntoView({ block: "start" });
-        card?.querySelector('[data-action="details"]')?.focus();
-      }),
-    );
-
-    $("sort").addEventListener("change", () =>
-      run(() => {
-        state.filters.sort = $("sort").value;
-        applyFilters({ fitMap: false });
-      }),
-    );
+    $("sort").addEventListener("change", () => run(() => {
+      state.filters.sort = $("sort").value;
+      applyFilters({ fitMap: false });
+    }));
 
     $("search-radius").addEventListener("change", (event) => run(() => {
-      state.filters.radiusM = Number(event.target.value);
+      const value = event.target.value;
+      state.filters.rangeMode = value.startsWith("w") ? "walk" : "distance";
+      if (state.filters.rangeMode === "walk") state.filters.walkMinutes = Number(value.slice(1));
+      else state.filters.radiusM = Number(value);
       applyFilters();
     }));
-    $("open-filter").addEventListener("click", (event) => run(() => openFilters(event.currentTarget)));
-    $("open-genre-filter").addEventListener("click", (event) => run(() => openFilters(event.currentTarget, "genre")));
-    $("quick-lunch").addEventListener("click", () => run(() => {
+    onClick("open-filter", (event) => openFilters(event.currentTarget));
+    onClick("open-budget", (event) => openFilters(event.currentTarget, "budget"));
+    for (const id of ["open-genre-filter", "quick-genres-more"]) {
+      onClick(id, (event) => openFilters(event.currentTarget, "genre"));
+    }
+    onClick("quick-lunch", () => {
       const conditions = state.filters.conditions;
       state.filters.conditions = conditions.includes("lunch")
         ? conditions.filter((condition) => condition !== "lunch")
         : [...conditions, "lunch"];
       applyFilters();
-    }));
-    $("favorite-keyword").addEventListener("input", () => renderFavorites());
-    $("favorite-sort").addEventListener("change", () => renderFavorites());
-
-    $("quick-save-preset").addEventListener("click", () => run(() => savePreset()));
-    $("quick-genres-more").addEventListener("click", (event) => run(() => openFilters(event.currentTarget, "genre")));
-    $("clear-all-filters").addEventListener("click", () => run(() => {
+    });
+    onClick("quick-save-preset", savePreset);
+    onClick("clear-all-filters", () => {
       resetFiltersAndApply();
       $("keyword").focus();
-    }));
+    });
 
+    $("favorite-keyword").addEventListener("input", renderFavorites);
+    $("favorite-sort").addEventListener("change", renderFavorites);
     $("restaurant-list").addEventListener("click", onCardClick);
     $("favorite-list").addEventListener("click", onCardClick);
+  }
 
-    // 絞り込み
-    $("filter-form").addEventListener("submit", (event) => {
-      event.preventDefault();
-      run(submitFilters);
-    });
+  function bindFilterEvents() {
+    onSubmit("filter-form", submitFilters);
 
     $("filter-keyword").addEventListener("input", () => {
       state.draft.keyword = $("filter-keyword").value.trim().slice(0, 150);
       updateFilterCount();
     });
 
-    $("filter-form").addEventListener("change", (event) => {
-      if (event.target.name === "filter-radius") state.draft.radiusM = Number(event.target.value);
-      if (event.target.name === "filter-sort") state.draft.sort = event.target.value;
-      updateFilterCount();
-    });
-
+    // 各入力欄で下書きを更新し、フォームに伝わった change で件数を一度だけ再計算する。
     $("genre-options").addEventListener("change", () => {
       readGenreSelection();
       updateGenreNote();
+    });
+    $("condition-options").addEventListener("change", () => {
+      const checked = $("condition-options").querySelectorAll("input:checked");
+      state.draft.conditions = Array.from(checked, (node) => node.value);
+    });
+    $("favorite-only").addEventListener("change", () => {
+      state.draft.favoriteOnly = $("favorite-only").checked;
+    });
+    $("filter-form").addEventListener("change", (event) => {
+      const { name, value } = event.target;
+      if (name === "filter-radius") state.draft.radiusM = Number(value);
+      if (name === "range-mode") state.draft.rangeMode = value;
+      if (name === "walk-time") state.draft.walkMinutes = Number(value);
+      if (name === "filter-sort") state.draft.sort = value;
+      updateRange();
       updateFilterCount();
     });
 
@@ -3512,34 +3636,38 @@
       UI.announce("ジャンルの選択をすべて解除しました。");
     });
 
-    $("condition-options").addEventListener("change", () => {
-      state.draft.conditions = [
-        ...$("condition-options").querySelectorAll("input:checked"),
-      ].map((node) => node.value);
-
-      updateFilterCount();
-    });
-
-    $("favorite-only").addEventListener("change", () => {
-      state.draft.favoriteOnly = $("favorite-only").checked;
-      updateFilterCount();
-    });
-
     $("reset-filters").addEventListener("click", () => {
       state.draft = S.defaultFilters();
       renderFilterControls();
       UI.announce("条件をクリアしました。「条件を適用」で反映されます。");
     });
+  }
 
-    // 店舗詳細・共有
-    $("shop-modal").addEventListener("shown.bs.modal", () => $("shop-title").focus());
+  function bindShopEvents() {
+    $("shop-modal").addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && state.sharedShop) {
+        event.stopImmediatePropagation();
+        event.preventDefault();
+        closeShare();
+      }
+    }, true);
+    $("shop-modal").addEventListener("shown.bs.modal", () => {
+      $("shop-title").focus();
+      if (window.innerWidth >= 1024 && M.isAvailable()) {
+        M.showDetail(discovery.current(), state.currentShop, Q.radius(state.filters));
+      }
+    });
 
     $("shop-modal").addEventListener("hidden.bs.modal", () => {
       if ($("shop-share-panel").parentElement === $("detail-share-slot")) closeShare(false);
+      M.hideDetail();
       state.currentShop = null;
-      $("shop-hero").replaceChildren();
-      $("shop-details").replaceChildren();
-      $("shop-actions").replaceChildren();
+      const sections = [
+        "shop-catch", "shop-title", "shop-genres", "shop-info", "shop-basic",
+        "shop-features", "shop-fetched", "detail-compare", "share-summary",
+        "shop-hero", "shop-details", "shop-actions",
+      ];
+      for (const id of sections) $(id).replaceChildren();
 
       if (state.shopFavoriteChanged) {
         if (state.page === "results") renderResults(false);
@@ -3559,19 +3687,16 @@
         closeShare();
       }
     });
-    $("share-line").addEventListener("click", () => run(shareLine));
-    $("share-copy").addEventListener("click", () => run(copyShopLink));
-    $("share-qr").addEventListener("click", () => run(toggleQr));
-    $("share-native").addEventListener("click", () => run(shareNative));
+    onClick("share-copy", copyShopLink);
+    onClick("share-native", shareNative);
+  }
 
-    // 地点登録
-    $("add-location").addEventListener("click", (event) =>
-      run(() => openLocationEditor(null, event.currentTarget)),
-    );
-    $("location-back").addEventListener("click", () => run(async () => {
+  function bindLocationEvents() {
+    onClick("add-location", (event) => openLocationEditor(null, event.currentTarget));
+    onClick("location-back", async () => {
       await afterModalHidden("location-modal");
-      go("locations");
-    }));
+      if (!state.temporaryEditor) go("locations");
+    });
 
     document.querySelectorAll('input[name="location-method"]').forEach((node) => {
       node.addEventListener("change", () => run(() => setLocationMethod(node.value)));
@@ -3588,7 +3713,7 @@
       M.hideLocationPicker();
     });
 
-    $("search-address").addEventListener("click", () => run(searchAddress));
+    onClick("search-address", searchAddress);
 
     $("address-query").addEventListener("keydown", (event) => {
       if (event.key === "Enter" && !event.isComposing) {
@@ -3597,151 +3722,142 @@
       }
     });
 
-    $("use-gps").addEventListener("click", () => run(useGps));
+    $("temp-register").addEventListener("click", () => {
+      state.temporaryEditor = false;
+      $("temp-register").hidden = true;
+      $("location-name").closest(".gm-editor-name").hidden = false;
+      $("location-name").required = true;
+      $("location-title").textContent = "地点として登録";
+      $("save-location").replaceChildren(icon("plus"), "登録する");
+      setFieldMessage("location-message", "地点名を確認して登録してください。");
+      $("location-name").focus();
+    });
+    onClick("use-gps", useGps);
 
-    $("latitude").addEventListener("change", onCoordinateInput);
-    $("longitude").addEventListener("change", onCoordinateInput);
+    // フォーカス移動時にプレビューを展開すると、押下中の保存ボタンが移動してしまう。
+    $("preview-coords").addEventListener("click", onCoordinateInput);
+    for (const id of ["latitude", "longitude"]) {
+      $(id).addEventListener("input", () => {
+        showCoordError(null);
+        $("location-address").textContent = "";
+        $("location-map-wrap").hidden = true;
+        M.hideLocationPicker();
+      });
+    }
 
     $("location-name").addEventListener("input", () => {
       $("location-name-error").hidden = true;
       $("location-name").removeAttribute("aria-invalid");
     });
 
-    $("location-form").addEventListener("submit", (event) => {
-      event.preventDefault();
-      run(saveLocationForm);
-    });
+    onSubmit("location-form", saveLocationForm);
+  }
 
-    // プリセット
-    $("add-preset").addEventListener("click", () => showPresetForm(null, true));
-    $("cancel-preset-edit").addEventListener("click", () => showPresetForm(null, true));
+  function bindPresetEvents() {
+    for (const id of ["add-preset", "cancel-preset-edit"]) {
+      onClick(id, () => showPresetForm(null, true));
+    }
     $("preset-replace").addEventListener("change", renderPresetSummary);
     $("preset-name").addEventListener("input", (event) => event.target.setCustomValidity(""));
-    $("preset-form").addEventListener("submit", (event) => {
-      event.preventDefault();
-      run(saveInlinePreset);
+    onSubmit("preset-form", saveInlinePreset);
+  }
+
+  function bindSettingsEvents() {
+    $("settings-form").addEventListener("change", () => run(saveSettingsForm));
+    onClick("check-status", () => checkSystemStatus());
+    onClick("reset-appearance", () => {
+      S.resetAppearance();
+      applyAppearance();
+      renderSettings();
+      UI.toast("表示設定を初期化しました");
     });
 
-    // 設定（自動保存）
-    $("settings-form").addEventListener("change", () => run(saveSettingsForm));
-
-    $("reset-appearance").addEventListener("click", () =>
-      run(() => {
-        S.resetAppearance();
-        applyAppearance();
-        renderSettings();
-        UI.toast("表示設定を初期化しました");
-      }),
-    );
-
-    document.querySelectorAll("[data-setting-target]").forEach((button) => {
+    const buttons = document.querySelectorAll("[data-setting-target]");
+    buttons.forEach((button) => {
       button.addEventListener("click", () => {
-        document.querySelectorAll("[data-setting-target]").forEach((node) => {
+        buttons.forEach((node) => {
           node.setAttribute("aria-pressed", String(node === button));
         });
         focusSection($(button.dataset.settingTarget));
       });
     });
+  }
 
-    // データ管理
-    $("settings-export").addEventListener("click", () => run(exportBackup));
-    $("settings-clear").addEventListener("click", () => $("clear-data").click());
-    $("export-backup").addEventListener("click", () => run(exportBackup));
-    $("import-backup").addEventListener("click", () => run(importBackup));
-
-    $("clear-filters").addEventListener("click", () =>
-      run(() =>
-        confirmAndRun({ title: "前回の検索条件を削除", message: "すべての地点の前回の検索条件を削除しますか？" }, () => {
-          S.clearLastFilters();
-          state.filters = S.defaultFilters();
-          syncFilterControls();
-          UI.toast("前回の検索条件を削除しました");
-        }),
-      ),
-    );
-
-    $("clear-presets").addEventListener("click", () =>
-      run(() =>
-        confirmAndRun({ title: "プリセットを削除", message: "すべての地点のプリセットを削除しますか？" }, () => {
-          S.clearPresets();
-          UI.toast("プリセットを削除しました");
-        }),
-      ),
-    );
-
-    $("clear-favorites").addEventListener("click", () =>
-      run(() =>
-        confirmAndRun({ title: "お気に入りを削除", message: "すべてのお気に入りを削除しますか？" }, () => {
-          S.clearFavorites();
-          state.sessionFavorites.clear();
-          UI.toast("お気に入りを削除しました");
-        }),
-      ),
-    );
-
-    $("reset-settings").addEventListener("click", () =>
-      run(() =>
-        confirmAndRun(
-          { title: "設定の初期化", message: "表示・自動更新の設定を初期値に戻しますか？", confirmLabel: "初期化する" },
-          () => {
-            S.resetSettings();
-            applyAppearance();
-            renderSettings();
-            UI.toast("設定を初期化しました");
-          },
-        ),
-      ),
-    );
-
-    $("clear-data").addEventListener("click", () =>
-      run(() =>
-        confirmAndRun(
-          {
-            title: "すべての利用者データを削除",
-            message: "登録地点・検索条件・プリセット・設定・同意情報をすべて削除しますか？",
-            detail: "この操作は取り消せません。必要な場合は先にバックアップを作成してください。",
-          },
-          () => {
-            state.controller?.abort();
-            state.favoriteController?.abort();
-            state.locationController?.abort();
-
-            S.clear();
-
-            location.hash = "results";
-            location.reload();
-          },
-        ),
-      ),
-    );
-
-    // ステータス
-    $("check-status").addEventListener("click", () => run(() => checkSystemStatus()));
-
-    // 規約同意
-    document.querySelectorAll("[data-consent-legal]").forEach((button) => {
-      button.addEventListener("click", () => {
-        const panel = $(`consent-${button.dataset.consentLegal}`);
-        const show = panel.hidden;
-        document.querySelectorAll("[data-consent-legal]").forEach((link) => {
-          const expanded = link === button && show;
-          link.setAttribute("aria-expanded", String(expanded));
-          $(`consent-${link.dataset.consentLegal}`).hidden = !expanded;
-        });
-        if (show) panel.scrollIntoView({ block: "nearest" });
+  function bindBackupEvents() {
+    onClick("settings-export", () => go("data"));
+    for (const id of ["include-locations", "include-settings"]) {
+      $(id).addEventListener("change", () => {
+        $("export-backup").disabled = !$("include-locations").checked && !$("include-settings").checked;
       });
+    }
+    $("include-locations").addEventListener("change", (e) => {
+      $("include-filters").disabled = !e.target.checked;
+      $("include-filters").checked = e.target.checked;
     });
-    $("consent-checkbox").addEventListener("change", () => {
-      $("accept-consent").disabled = !$("consent-checkbox").checked;
+    $("backup-file").addEventListener("change", previewBackup);
+    onClick("export-backup", exportBackup);
+    onClick("import-backup", importBackup);
+  }
+
+  function bindResetEvents() {
+    function onConfirm(id, options, handler) {
+      onClick(id, () => confirmAndRun(options, handler));
+    }
+
+    onConfirm("clear-filters", {
+      title: "前回の検索条件を削除",
+      message: "すべての地点の前回の検索条件を削除しますか？",
+    }, () => {
+      S.clearLastFilters();
+      state.filters = S.defaultFilters();
+      syncFilterControls();
+      UI.toast("前回の検索条件を削除しました");
     });
 
-    $("accept-consent").addEventListener("click", () => run(acceptConsent));
-
-    $("consent-modal").addEventListener("shown.bs.modal", () => {
-      $("consent-heading").focus({ preventScroll: true });
+    onConfirm("clear-presets", {
+      title: "プリセットを削除",
+      message: "すべての地点のプリセットを削除しますか？",
+    }, () => {
+      S.clearPresets();
+      UI.toast("プリセットを削除しました");
     });
 
-    // 共通
+    onConfirm("clear-favorites", {
+      title: "お気に入りを削除",
+      message: "すべてのお気に入りを削除しますか？",
+    }, () => {
+      S.clearFavorites();
+      state.sessionFavorites.clear();
+      UI.toast("お気に入りを削除しました");
+    });
+
+    onConfirm("reset-settings", {
+      title: "設定の初期化",
+      message: "表示・自動更新の設定を初期値に戻しますか？",
+      confirmLabel: "初期化する",
+    }, () => {
+      S.resetSettings();
+      applyAppearance();
+      renderSettings();
+      UI.toast("設定を初期化しました");
+    });
+
+    onClick("settings-clear", () => $("clear-data").click());
+    onConfirm("clear-data", {
+      title: "すべての利用者データを削除",
+      message: "登録地点・検索条件・プリセット・設定をすべて削除しますか？",
+      detail: "この操作は取り消せません。必要な場合は先にバックアップを作成してください。",
+    }, () => {
+      state.controller?.abort();
+      state.favoriteController?.abort();
+      state.locationController?.abort();
+      S.clear();
+      location.hash = "results";
+      location.reload();
+    });
+  }
+
+  function bindWindowEvents() {
     $("app-error-close").addEventListener("click", () => {
       clearError();
       $("main-content").focus();
@@ -3760,13 +3876,23 @@
       if (!document.hidden) run(autoRefresh);
     });
 
+    window.addEventListener("storage", (event) => {
+      if (S.isDemo() || discovery.isTemporary() || (event.key && event.key !== C.STORAGE_KEY)) return;
+      run(async () => {
+        if (locationKey(discovery.current()) !== state.locationKey) await changeLocation();
+        else renderLocationViews();
+      });
+    });
+
     window.addEventListener("online", () => {
       $("offline-banner").hidden = true;
+      updateRefreshButtons();
+      if (S.isDemo()) return;
 
       UI.toast("インターネット接続が回復しました", "info");
 
       run(async () => {
-        if (!state.result && S.getActiveLocation() && S.hasConsent()) {
+        if (!state.result && discovery.current()) {
           await fetchRestaurants();
         } else {
           await autoRefresh();
@@ -3775,7 +3901,9 @@
     });
 
     window.addEventListener("offline", () => {
-      $("offline-banner").hidden = false;
+      $("offline-banner").hidden = S.isDemo();
+      updateRefreshButtons();
+      if (UI.isOpen("shop-modal")) UI.hideModal("shop-modal");
     });
 
     setInterval(() => run(autoRefresh), 15000);
@@ -3785,58 +3913,30 @@
        23. 初期化
     ==================================== */
 
-  function copyLegalTexts() {
-    // 規約本文は1か所で管理し、初回案内にも複製して表示
-    const terms = $("terms-content").cloneNode(true);
-    const privacy = $("privacy-content").cloneNode(true);
+  async function resetUnreadableData() {
+    const ok = await UI.confirm({
+      title: "保存データの初期化",
+      message: "読み込めない保存データを削除して初期化しますか？",
+      confirmLabel: "初期化する",
+      danger: true,
+    });
+    if (!ok) return;
 
-    for (const node of [terms, privacy]) {
-      node.removeAttribute("id");
-      node.classList.remove("gm-card");
-    }
-
-    $("consent-terms").replaceChildren(...terms.childNodes);
-    $("consent-privacy").replaceChildren(...privacy.childNodes);
+    S.clear();
+    location.reload();
   }
 
   async function initialize() {
     if (!S.isAvailable()) {
       $("storage-banner").hidden = false;
+      S.allowReadFallback();
     }
 
     try {
       S.load();
     } catch (error) {
-      showError(
-        errorText(error) + " 既存データは削除していません。",
-        {
-          action: el(
-            "button",
-            {
-              className: "gm-btn gm-btn-danger gm-btn-sm",
-              attrs: { type: "button" },
-              on: {
-                click: () =>
-                  run(async () => {
-                    const ok = await UI.confirm({
-                      title: "保存データの初期化",
-                      message: "読み込めない保存データを削除して初期化しますか？",
-                      confirmLabel: "初期化する",
-                      danger: true,
-                    });
-
-                    if (!ok) return;
-
-                    S.clear();
-                    location.reload();
-                  }),
-              },
-            },
-            "保存データを初期化",
-          ),
-        },
-      );
-
+      const action = actionButton("保存データを初期化", resetUnreadableData, "gm-btn gm-btn-danger gm-btn-sm");
+      showError(errorText(error) + " 既存データは削除していません。", { action });
       return;
     }
 
@@ -3844,11 +3944,11 @@
       $("offline-banner").hidden = false;
     }
 
-    copyLegalTexts();
+    discovery.bind();
     bindEvents();
     applyAppearance();
 
-    const current = S.getActiveLocation();
+    const current = discovery.current();
 
     state.filters = current ? S.getFilters(current.id) : S.defaultFilters();
 
@@ -3856,17 +3956,11 @@
     syncFilterControls();
     renderSettings();
 
-    navigate(currentHash(), { focus: false });
+    navigate(!location.hash && !current ? "guide" : currentHash(), { focus: false });
 
-    // ステータスは同意前でも取得可（個人データを送信しない）
-    const statusCheck = run(() => checkSystemStatus({ silent: true }));
-
-    if (!S.hasConsent()) {
-      openConsent();
-      return;
+    if (navigator.onLine && (current || state.page !== "guide") && state.page !== "status") {
+      run(() => checkSystemStatus({ silent: true }));
     }
-
-    await statusCheck;
 
     // 起動時に取得（API-03）
     await changeLocation();
