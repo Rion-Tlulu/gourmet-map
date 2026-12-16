@@ -14,7 +14,6 @@ import {
   el,
   button,
   primary,
-  icon,
   page,
   h,
   artwork,
@@ -48,7 +47,8 @@ const settingsArea = (p) => settingsPages.includes(p) || ["storageError", "fileE
 const maintain = () => s.status?.status === "maintenance" || s.status?.maintenance?.active;
 
 function chrome(p) {
-  const brand = el("a.brand", el(".logo", icon("utensils")), "グルメマップ");
+  const logo = Object.assign(el("img.logo"), { src: "./assets/images/favicon-192.png?v=2", alt: "" });
+  const brand = el("a.brand", logo, C.APP_NAME);
   brand.href = "#results";
   brand.onclick = (event) => {
     event.preventDefault();
@@ -99,17 +99,9 @@ function chrome(p) {
   );
 }
 function guide() {
-  const picture = el(
-    "picture",
-    Object.assign(el("source"), {
-      media: "(max-width:760px)",
-      srcset: "./assets/images/storefront-mobile.png",
-    }),
-    Object.assign(el("img"), { src: "./assets/images/storefront.png", alt: "" }),
-  );
   return el(
     ".guide",
-    picture,
+    artwork(),
     el(
       "article",
       el("h1", "近くのお店を探そう"),

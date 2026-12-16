@@ -8,7 +8,7 @@
 [![CI](https://github.com/Rion-Tlulu/gourmet-map/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Rion-Tlulu/gourmet-map/actions/workflows/ci.yml)
 
 <p align="center">
-  <img src="assets/images/Ogp-Image.png" alt="グルメマップ。登録地点から半径3km以内の飲食店を検索" width="100%">
+  <img src="assets/images/main-visual.png" alt="グルメマップ Ver.1.0.1「今日のごはん、どこにする？」おにぎりのロゴと飲食店が並ぶ街並み" width="100%">
 </p>
 
 <p align="center">
@@ -128,7 +128,8 @@ flowchart TD
 - [Powered by ホットペッパーグルメ Webサービス](https://webservice.recruit.co.jp/)（通常検索の店舗画像提供元はホットペッパー グルメ）
 - 住所・駅名検索　[Geoapify](https://www.geoapify.com/)
 - 地図　[Leaflet](https://leafletjs.com/) / © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
-- ガイドの挿絵・デモの料理画像　提供されたv1.0.1の画面デザインを使用
+- アプリアイコン・メインビジュアル・SNS共有画像　提供されたv1.0.1のデザイン（B案）を使用
+- デモの料理画像　提供されたv1.0.1の画面デザインを使用
 - 同梱ライブラリ・アイコンのライセンス　[assets/vendor/](assets/vendor/)
 
 ## 06. 開発で工夫した点

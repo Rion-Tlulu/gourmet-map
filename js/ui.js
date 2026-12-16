@@ -134,10 +134,13 @@ export function toggle(label, value, change) {
   btn.setAttribute("aria-checked", value);
   return btn;
 }
-export function image(file, alt = "") {
-  return Object.assign(el("img"), { src: "./assets/images/" + file + ".png", alt });
-}
-export const artwork = () => el(".art", image("storefront", ""));
+export const artwork = () =>
+  Object.assign(el("img.art"), {
+    src: "./assets/images/main-visual.webp",
+    width: 1920,
+    height: 1080,
+    alt: "グルメマップ「今日のごはん、どこにする？」",
+  });
 export function safeUrl(value, domains) {
   try {
     const url = new URL(value);
