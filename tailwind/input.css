@@ -727,30 +727,19 @@ details > p {
   grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 .genres button {
-  min-height: 3.4rem;
+  min-height: 3rem;
   padding: 0.25rem 0.45rem;
   font-size: 1rem;
 }
 .genres button:not(.primary, .chosen) {
   border-color: var(--line);
 }
-.genres span {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  border-radius: 0.38rem;
-}
-:is([data-theme="dark"], [data-contrast="high"]) .genres span:has(img) {
-  background: #fffbf5;
-}
-.genres img {
-  width: 4.25rem;
-  height: 2.7rem;
-  object-fit: contain;
-}
 .genres .icon {
-  width: 1.4em;
-  height: 1.4em;
+  width: 1.5rem;
+  height: 1.5rem;
+}
+.genres button:not(.primary) .icon {
+  color: var(--accent);
 }
 .genres.edit {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr));
@@ -1300,9 +1289,6 @@ details > p {
   .toolbar .icon:last-child:not(:first-child) {
     right: 0.25rem;
   }
-  .genres img {
-    width: 3.3rem;
-  }
   .card-actions {
     gap: 0.2rem;
   }
@@ -1386,11 +1372,8 @@ details > p {
     }
     .genres:not(.edit) button {
       flex-direction: column;
-      gap: 0;
+      gap: 0.2rem;
       font-size: 0.92rem;
-    }
-    .genres:not(.edit) img {
-      height: 2rem;
     }
   }
 }
@@ -1635,19 +1618,12 @@ details > p {
     letter-spacing: -0.05em;
     gap: 0.12rem;
   }
-  .genres:not(.edit) img {
-    width: 100%;
-    height: 2rem;
-  }
   .genres.edit {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .genres.edit button {
     font-size: 0.9rem;
     gap: 0.2rem;
-  }
-  .genres.edit img {
-    width: 2.6rem;
   }
   .result-bar {
     padding: 0;

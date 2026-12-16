@@ -495,4 +495,17 @@
 <symbol id="moon" viewBox="0 0 24 24">
       <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
     </symbol>
+<!-- Gourmet Map original genre icons -->
+<symbol id="rice-bowl" viewBox="0 0 24 24">
+  <path d="M3 10a4 4 0 0 1 3-4 3 3 0 0 1 4-2 3 3 0 0 1 5 0 3 3 0 0 1 3 2 4 4 0 0 1 3 4"/>
+  <path d="M2 10h20a10 10 0 0 1-7 9H9a10 10 0 0 1-7-9ZM9 19l-1 3h8l-1-3"/>
+</symbol>
+<symbol id="noodles" viewBox="0 0 24 24">
+  <path d="M2 12h20a10 10 0 0 1-20 0ZM5 5l16-3M5 8h16M7 5v7m4-8v8m4-4v4"/>
+</symbol>
+<symbol id="pizza-slice" viewBox="0 0 24 24">
+  <path d="M3 21 8 3a1 1 0 0 1 1.2-.7A17 17 0 0 1 21.7 15a1 1 0 0 1-.7 1L3 21ZM7 6a14 14 0 0 1 11 11"/>
+  <circle cx="10" cy="12" r="1.2"/>
+  <path d="M13.5 15h.01M7.5 16h.01"/>
+</symbol>
 </svg>

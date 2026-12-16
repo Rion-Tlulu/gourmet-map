@@ -26,7 +26,6 @@ import {
   detailButton,
   choices,
   field,
-  image,
   icon,
   toast,
   run,
@@ -50,10 +49,19 @@ export const sorts = {
   nameAsc: "店名の昇順",
   nameDesc: "店名の降順",
 };
-const art = { 和食: "sushi", 洋食: "omelet", カフェ: "coffee", 中華: "dimsum", イタリアン: "pasta" };
+const genreIcons = new Map([
+  ["和食", "rice-bowl"],
+  ["洋食", "utensils"],
+  ["カフェ", "coffee"],
+  ["中華", "noodles"],
+  ["イタリアン", "pizza-slice"],
+]);
+export function genreIcon(genre) {
+  return genreIcons.get(genre?.split("・", 1)[0]) || "utensils";
+}
 export function genres() {
   const all = Q.getGenres(shops());
-  const main = Object.keys(art);
+  const main = [...genreIcons.keys()];
   return [...main.filter((k) => !all.length || all.includes(k)), ...all.filter((k) => !main.includes(k))];
 }
 export function rangeLabel(f) {
@@ -63,14 +71,8 @@ export function rangeLabel(f) {
 }
 export function genreTile(genre, active, select, edit = false) {
   const tile = button(
-    [
-      el(
-        "span",
-        art[genre] ? image(art[genre]) : icon(genre ? "utensils" : edit ? "layout-grid" : "square-check"),
-      ),
-      el("b", genre || "すべて"),
-    ],
-    null,
+    genre || "すべて",
+    genre ? genreIcon(genre) : edit ? "layout-grid" : "square-check",
     select,
     active ? (edit ? "chosen" : "primary") : "",
   );

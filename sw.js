@@ -1,6 +1,6 @@
 // 静的ファイルを変更したリリースでは VERSION も更新する。
 "use strict";
-const VERSION = "1.0.1-6";
+const VERSION = "1.0.1-7";
 const PREFIX = "gourmet-map-shell:" + self.registration.scope + ":";
 const CACHE = PREFIX + VERSION;
 const FILES = [
@@ -13,11 +13,6 @@ const FILES = [
   "assets/images/pin.svg",
   "assets/images/storefront.png",
   "assets/images/storefront-mobile.png",
-  "assets/images/coffee.png",
-  "assets/images/dimsum.png",
-  "assets/images/omelet.png",
-  "assets/images/pasta.png",
-  "assets/images/sushi.png",
   "assets/images/demo-omelet.png",
   "assets/images/demo-toast.png",
 

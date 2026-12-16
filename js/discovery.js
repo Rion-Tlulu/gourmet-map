@@ -35,7 +35,7 @@ import {
   toast,
   dateText,
 } from "./ui.js";
-import { genres, genreTile, sorts, rangeLabel } from "./filters.js";
+import { genres, genreIcon, genreTile, sorts, rangeLabel } from "./filters.js";
 
 const compare = (id) => {
   if (s.selected.includes(id)) s.selected = s.selected.filter((i) => i !== id);
@@ -74,7 +74,7 @@ function card(shop, index) {
       el(
         ".name",
         el("h2", shop.name),
-        el(".pill", icon(shop.genre === "カフェ" ? "coffee" : "utensils"), shop.genre || "その他"),
+        el(".pill", icon(genreIcon(shop.genre)), shop.genre || "その他"),
       ),
       el("small.tagline", shop.catchCopy),
       line("footprints", "徒歩 " + walk(shop) + "（" + dist(shop) + "）", "walk"),
