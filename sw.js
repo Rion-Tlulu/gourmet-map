@@ -1,6 +1,6 @@
 // 静的ファイルを変更したリリースでは VERSION も更新する。
 "use strict";
-const VERSION = "1.0.1-7";
+const VERSION = "1.0.1-8";
 const PREFIX = "gourmet-map-shell:" + self.registration.scope + ":";
 const CACHE = PREFIX + VERSION;
 const FILES = [
@@ -24,6 +24,7 @@ const FILES = [
   "js/config.js",
   "js/demo.js",
   "js/discovery.js",
+  "js/shop.js",
   "js/insights.js",
   "js/map.js",
   "js/pwa.js",

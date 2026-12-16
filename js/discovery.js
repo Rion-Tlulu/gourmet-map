@@ -30,14 +30,13 @@ import {
   cost,
   walk,
   dist,
-  external,
-  safeUrl,
+  credit,
   toast,
   dateText,
 } from "./ui.js";
 import { genres, genreIcon, genreTile, sorts, rangeLabel } from "./filters.js";
 
-const compare = (id) => {
+export const compare = (id) => {
   if (s.selected.includes(id)) s.selected = s.selected.filter((i) => i !== id);
   else if (s.selected.length === 3) return toast("比較できるのは3店までです。");
   else s.selected.push(id);
@@ -86,13 +85,6 @@ function card(shop, index) {
     ),
   );
 }
-const credit = () =>
-  !S.isDemo() &&
-  el(
-    ".credit",
-    external("Powered by ホットペッパーグルメ Web サービス", "https://webservice.recruit.co.jp/"),
-    "画像提供：ホットペッパーグルメ",
-  );
 function mapFrame(always = false) {
   const map = el(".map");
   map.id = "restaurant-map";
@@ -276,6 +268,7 @@ export function list() {
         button("地点として登録", "plus", () => {
           s.candidate = s.temporary;
           s.edit = null;
+          s.placeDraft = null;
           go("register");
         }),
         button("元に戻る", "undo-2", () => {
@@ -314,133 +307,6 @@ export function list() {
           el(".desktop.map-side", mapFrame(), button("店舗地図を開く", "map", "map", "wide")),
         ),
     !s.loading && [time(), credit()],
-  );
-}
-function shopPage(shop) {
-  const checked = s.selected.includes(shop.id);
-  const demo = S.isDemo();
-  return page(
-    demo ? "デモの店舗詳細" : "店舗詳細",
-    panel(
-      h("utensils", shop.name),
-      el(".hero", photo(shop)),
-      para(shop.catchCopy),
-      table([
-        ["直線距離", dist(shop)],
-        ["徒歩時間", walk(shop) + "（概算）"],
-        ["ディナー予算", cost(shop)],
-      ]),
-      primary(checked ? "比較から外す" : "比較に追加", "square-check", () => compare(shop.id)),
-      !demo && button("店舗を共有", "share-2", "share"),
-    ),
-    panel(
-      h("store", "店舗情報"),
-      table([
-        ["ジャンル", shop.genre],
-        ["営業時間", Q.formatOpenHours(shop.open)],
-        ["定休日", shop.close],
-        ["最寄り駅", shop.stationName],
-        ["住所", shop.address],
-      ]),
-      demo && note("このお店は架空の店舗です。デモでは外部地図や店舗の共有は使えません。"),
-      button("設備・サービスを見る", "coffee", "equipment"),
-      button(demo ? "デモの地図を見る" : "店舗位置と徒歩経路", "map", "route"),
-      !demo && [external("ホットペッパーグルメで見る", safeUrl(shop.url, C.SHOP_URL_DOMAINS)), credit()],
-    ),
-    s.returnTo || "results",
-    { map: "地図に戻る", comparison: "比較に戻る", keyword: "店名検索に戻る", random: "おまかせに戻る" }[
-      s.returnTo
-    ] || "店舗一覧に戻る",
-  );
-}
-function shopSub(p, shop) {
-  const back = ["shop", "店舗詳細に戻る"];
-  if (p === "equipment")
-    return page(
-      "店舗の設備情報",
-      panel(
-        h("store", shop.name + "の座席と設備"),
-        table([
-          ["総席数", shop.capacity],
-          ["禁煙・喫煙", shop.nonSmoking],
-          ["個室", shop.privateRoom],
-          ["座敷", shop.tatami],
-          ["掘りごたつ", shop.horigotatsu],
-          ["オープンエア", shop.openAir],
-          ["駐車場", shop.parking],
-          ["バリアフリー", shop.barrierFree],
-          ["Wi-Fi", shop.wifi],
-        ]),
-      ),
-      panel(
-        h("coffee", "サービス"),
-        table([
-          ["ランチ", shop.lunch],
-          ["カード", shop.card],
-          ["子連れ", shop.child],
-          ["ペット同伴", shop.pet],
-          ["英語メニュー", shop.english],
-          ["食べ放題", shop.freeFood],
-          ["飲料プラン", shop.freeDrink],
-        ]),
-        note("掲載内容は変更されることがあります。詳細は店舗にご確認ください。"),
-        primary("店舗詳細に戻る", "arrow-left", "shop"),
-      ),
-      ...back,
-    );
-  if (p === "route") {
-    const map = el(".location-map");
-    map.id = "detail-map";
-    return page(
-      "店舗位置と徒歩経路",
-      panel(map),
-      panel(
-        preview(shop),
-        table([
-          ["出発地点", current().label],
-          ["目的地", shop.name],
-          ["直線距離", dist(shop)],
-        ]),
-        para(shop.access),
-        S.isDemo()
-          ? note("デモでは実際の徒歩経路は表示できません。")
-          : [
-              external(
-                "店舗地図を開く",
-                "https://www.google.com/maps/search/?api=1&query=" +
-                  encodeURIComponent(shop.lat + "," + shop.lng),
-              ),
-              note("徒歩経路を開くと、検索地点と店舗の位置をGoogle マップに送信します。"),
-              external("徒歩経路を確認", I.walkingUrl(current(), shop), "navigation"),
-            ],
-      ),
-      ...back,
-    );
-  }
-  const url = safeUrl(shop.url, C.SHOP_URL_DOMAINS);
-  return page(
-    "店舗を共有",
-    panel(
-      preview(shop),
-      note("店舗名と店舗ページのリンクを共有します。検索地点は含まれません。"),
-      primary(
-        "共有する",
-        "share-2",
-        !S.isDemo() && url && navigator.share && (() => navigator.share({ title: shop.name, url })),
-      ),
-      button(
-        "リンクをコピー",
-        "copy",
-        url &&
-          (async () => {
-            await navigator.clipboard.writeText(url);
-            toast("リンクをコピーしました。");
-          }),
-      ),
-      button("閉じる", "x", "shop"),
-    ),
-    null,
-    ...back,
   );
 }
 export function draw() {
@@ -650,8 +516,6 @@ export function discovery(p) {
       "map",
       "地図に戻る",
     );
-  if (p === "shop") return shopPage(s.shop);
-  if (["equipment", "route", "share"].includes(p)) return shopSub(p, s.shop);
   if (p === "random") return random(s.shop);
   if (p === "stats") return stats();
   if (["compare", "comparison"].includes(p)) return comparison(p);

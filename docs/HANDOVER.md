@@ -52,7 +52,8 @@ gourmet-map/
 │  ├─ map.js               Leaflet による地図（店舗地図・地点選択地図）
 │  ├─ ui.js                画面部品（el() で安全に DOM を作る）
 │  ├─ demo.js              架空の24店舗・地点・プリセット
-│  ├─ discovery.js         店舗一覧・地図・詳細・比較・抽選・集計画面
+│  ├─ discovery.js         店舗一覧・地図・比較・抽選・集計画面
+│  ├─ shop.js              店舗詳細・設備・サービス・地図・共有画面
 │  ├─ locations.js         地点の選択・検索・登録・編集・削除
 │  ├─ filters.js           検索条件・プリセット
 │  ├─ settings.js          表示・自動更新・データ管理・サポート
@@ -96,7 +97,7 @@ gourmet-map/
 | 地点の登録・編集・削除 | `js/locations.js`、`js/storage.js`（08章）、`js/map.js`（地点選択地図） | `geocode_`（住所・駅名） | LOC-01〜08 |
 | 店舗の取得・更新 | `js/app.js` の `search`、`js/search.js` の `fetchNearby`、`js/api.js` | `searchShops_`・`fetchJson_` | API-01〜06 |
 | 絞り込み・並び替え | `js/search.js` の `filter`・`classify`、`js/filters.js` | なし | SR-01〜11 |
-| 店舗詳細・共有 | `js/discovery.js` の `shopPage`・`shopSub` | `mapShop_`（返却項目の許可リスト） | 6章・SH-01〜02 |
+| 店舗詳細・設備・サービス・地図・共有 | `js/shop.js` の `shopView`、`js/map.js` の `showDetail` | `mapShop_`（返却項目の許可リスト） | 6章・SH-01〜02 |
 | 地図 | `js/map.js` | なし | MAP-01〜04 |
 | お気に入り（無効） | `js/search.js` の `fetchFavorites` | `searchFavorites_` | FAV-01〜02 |
 | プリセット | `js/filters.js`、`js/storage.js`（10章） | なし | PRE-01〜02 |

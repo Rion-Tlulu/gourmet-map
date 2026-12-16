@@ -156,6 +156,13 @@ export function external(text, href, name = "external-link") {
   if (!href || !navigator.onLine || S.isDemo()) return button(text, name, null);
   return Object.assign(el("a.btn", icon(name), text), { href, target: "_blank", rel: "noopener noreferrer" });
 }
+export const credit = () =>
+  !S.isDemo() &&
+  el(
+    ".credit",
+    external("Powered by ホットペッパーグルメ Web サービス", "https://webservice.recruit.co.jp/"),
+    "画像提供：ホットペッパーグルメ",
+  );
 export function photo(shop) {
   const img = el("img");
   const urls = S.isDemo()
@@ -208,6 +215,7 @@ export function appearance(settings, root = document.documentElement) {
 export function detail(shop, from = state.page) {
   state.shop = shop;
   state.returnTo = from;
+  state.returnScroll = window.scrollY;
   go("shop");
 }
 export function detailButton(shop) {

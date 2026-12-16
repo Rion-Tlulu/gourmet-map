@@ -28,7 +28,8 @@ import {
   toast,
   run,
 } from "./ui.js";
-import { discovery, list, mountMap, draw } from "./discovery.js";
+import { discovery, list, mountMap, draw, compare } from "./discovery.js";
+import { detailPages, shopView } from "./shop.js";
 import { filters, filterPages } from "./filters.js";
 import { locations, locationPages } from "./locations.js";
 import { settings, settingsPages } from "./settings.js";
@@ -43,7 +44,6 @@ let request,
   expiry,
   lastAttempt = 0;
 const browsing = ["results", "map"];
-const detailPages = ["shop", "equipment", "route", "share"];
 const settingsArea = (p) => settingsPages.includes(p) || ["storageError", "fileError"].includes(p);
 const maintain = () => s.status?.status === "maintenance" || s.status?.maintenance?.active;
 
@@ -231,6 +231,7 @@ function view(p) {
   if (settingsPages.includes(p)) return settings(p);
   if (locationPages.includes(p)) return locations(p);
   if (filterPages.includes(p)) return filters(p);
+  if (detailPages.includes(p)) return shopView(p, s.shop, compare);
   if (p === "results") return list();
   return discovery(p) || errorPage(p);
 }
@@ -266,7 +267,7 @@ function render(reset = false) {
   if (document.getElementById("location-overview-map"))
     M.showLocationOverview(s.overview, true, p === "range" ? s.mapRadius : C.MAX_RADIUS_M);
   if (document.getElementById("location-map")) M.showLocationPicker(s.candidate, s.pick);
-  if (document.getElementById("detail-map")) M.showDetail(current(), s.shop, Q.radius(s.filters));
+  if (document.getElementById("detail-map")) M.showDetail(current(), s.shop);
 }
 function go(target, replace = false) {
   let p = target;
@@ -287,12 +288,9 @@ function go(target, replace = false) {
   if (!demo() && !navigator.onLine && browsing.includes(p)) p = "offline";
   if (browsing.includes(p) && !s.result && !s.loading && current() && (demo() || navigator.onLine))
     return search(false, p, replace);
-  if (p === "random" && !(s.page === "shop" && s.returnTo === "random")) draw();
-  if (
-    filterPages.includes(p) &&
-    !filterPages.includes(s.page) &&
-    !(s.page === "shop" && s.returnTo === "keyword" && s.draft)
-  ) {
+  const returning = detailPages.includes(s.page) && s.returnTo === p;
+  if (p === "random" && !returning) draw();
+  if (filterPages.includes(p) && !filterPages.includes(s.page) && !(returning && s.draft)) {
     s.draft = structuredClone(s.filters);
     s.preset = null;
     s.editingPreset = false;
@@ -301,27 +299,31 @@ function go(target, replace = false) {
   if (p === "restore" || s.page === "restore") s.backup = null;
   if (["appearance", "refresh"].includes(p)) s.settings = S.load().appSettings;
   if (p === "choose" || p === "locations") {
-    s.place = current();
+    if (p !== "locations" || s.page !== "edit") s.place = current();
     s.edit = null;
+    s.placeDraft = null;
   }
-  if (p === "temporary") {
+  if (p === "temporary" || p === "add") {
     s.edit = null;
-    s.registering = false;
-  }
-  if (p === "add") {
-    s.edit = null;
-    s.registering = true;
+    s.placeDraft = null;
+    s.registering = p === "add";
+    s.query = "";
+    s.method = "address";
+    s.candidates = [];
   }
   if (["address", "coordinates", "picker"].includes(p)) {
     s.candidates = [];
-    s.candidate = s.edit || current() || { ...C.DEFAULT_CENTER, label: "地図の中心", source: "map" };
+    s.candidate = (s.placeDraft && (s.page === "picker" ? s.candidate : s.placeDraft.place)) ||
+      s.edit ||
+      current() || { ...C.DEFAULT_CENTER, label: "地図の中心", source: "map" };
   }
-  if (p === "map") s.shop = matches()[0];
+  if (p === "map" && !returning) s.shop = matches()[0];
   if (p !== "stats") s.metricMenu = false;
-  if (p === "results" && s.page !== "shop") s.returnTo = null;
+  if (p === "results" && !returning) s.returnTo = null;
   s.page = p;
   if (location.hash !== "#" + p) history[replace ? "replaceState" : "pushState"](null, "", "#" + p);
   render(true);
+  if (returning && s.returnScroll) window.scrollTo(0, s.returnScroll);
   if (p === "status" || (["settings", "news"].includes(p) && !s.status)) checkStatus();
 }
 function updateMatches() {
@@ -349,6 +351,7 @@ function resetSession(place = null) {
     edit: null,
     preset: null,
     candidate: null,
+    placeDraft: null,
     paused: false,
     returnTo: null,
     limit: C.DISPLAY_COUNT,

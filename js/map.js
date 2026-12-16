@@ -569,24 +569,49 @@
     if (node) node.hidden = true;
   }
 
-  function showDetail(origin, shop, radius) {
+  function showDetail(origin, shop) {
     hideDetail();
     if (![origin, shop].every((p) => p && GM.Storage.validCoordinates(p.lat, p.lng))) return;
     const L = getLeaflet();
     const container = document.getElementById("detail-map");
     container.hidden = false;
     detailMap = L.map(container, { scrollWheelZoom: false, zoomSnap: 0.25 });
+    detailMap.zoomControl.setPosition("bottomright");
     setupMapA11y(detailMap, "検索起点と店舗の位置");
     addTiles(detailMap);
     const start = [origin.lat, origin.lng];
     const end = [shop.lat, shop.lng];
-    searchCircle(start, radius).addTo(detailMap);
-    L.marker(start, { icon: createOriginIcon(origin.source), title: origin.label }).addTo(detailMap);
-    const name = document.createElement("span");
-    name.textContent = shop.name;
-    L.marker(end, { icon: createShopIcon(false), title: shop.name }).addTo(detailMap)
-      .bindTooltip(name, { permanent: true, direction: "bottom" });
-    detailMap.fitBounds([start, end], { padding: [65, 50], maxZoom: 16, animate: false });
+    const map = detailMap;
+    L.polyline([start, end], {
+      color: "#793721", dashArray: "4 7", weight: 3, interactive: false,
+    }).addTo(map);
+    // 近接する2地点でもラベルが重ならないよう、北側を上、南側を下に出す。
+    const mark = (point, label, title, type, above) => {
+      const tag = document.createElement("b");
+      tag.className = "stop-" + type;
+      tag.textContent = label;
+      const pin = L.divIcon({
+        className: "stop-pin " + (above ? "above" : "below"),
+        html: tag, iconSize: [54, 34], iconAnchor: [27, above ? 34 : 0],
+      });
+      L.marker(point, { icon: pin, title: label + " " + title, interactive: false }).addTo(map);
+    };
+    mark(start, "出発", origin.label, "start", origin.lat >= shop.lat);
+    mark(end, "店舗", shop.name, "end", origin.lat < shop.lat);
+    const fit = () => map.fitBounds([start, end], {
+      paddingTopLeft: [40, 47],
+      paddingBottomRight: [85, 57],
+      maxZoom: GM.Storage.isDemo() ? 15.5 : 17,
+      animate: false,
+    });
+    const reset = document.createElement("button");
+    reset.type = "button";
+    reset.className = "stop-reset";
+    reset.textContent = "両地点を表示";
+    reset.onclick = fit;
+    container.parentElement.querySelector(".shop-map-caption").append(reset);
+    map.on("resize", fit);
+    fit();
   }
 
   function showLocationOverview(location, resetView, radius = C.MAX_RADIUS_M) {

@@ -1,5 +1,5 @@
 import {
-  C,
+  M,
   S,
   A,
   D,
@@ -8,6 +8,7 @@ import {
   current,
   go,
   el,
+  icon,
   button,
   primary,
   pair,
@@ -22,7 +23,6 @@ import {
   table,
   field,
   choices,
-  artwork,
   run,
   toast,
 } from "./ui.js";
@@ -48,21 +48,34 @@ const icons = {
   gps: "locate-fixed",
   manual: "crosshair",
 };
-function overview(place, ...nodes) {
+function placePage(...args) {
+  const root = page(...args);
+  root.classList.add("places");
+  return root;
+}
+function overviewMap(place) {
   s.overview = place;
   const map = el(".location-map");
   map.id = "location-overview-map";
+  return el(".place-map", map, place.attribution && el("small", place.attribution));
+}
+function overview(place, ...nodes) {
   return panel(
     h(icons[place.source] || "map-pin", place.label),
-    map,
     place.address && para(place.address),
-    place.attribution && el("small", place.attribution),
     nodes,
+    overviewMap(place),
   );
+}
+function previewSelection() {
+  a.render();
+  // 縦並びの端末では選択結果の決定ボタンまで見えるようにする。
+  document.querySelector(".places .columns > :last-child .primary")?.scrollIntoView({ block: "nearest" });
 }
 function use(place) {
   if (!S.validCoordinates(place.lat, place.lng)) return toast("日本国内の地点を指定してください。");
   if (s.registering) {
+    if (s.placeDraft && place.address && place !== s.placeDraft.place) s.placeDraft.address = place.address;
     s.candidate = { ...place, id: s.edit?.id };
     go(s.edit ? "edit" : "register");
   } else {
@@ -72,99 +85,93 @@ function use(place) {
 }
 function selectPlace(manage) {
   const list = S.getLocations();
+  const active = current();
   const selected = list.find((p) => p.id === s.place?.id) || list[0];
   const select = () => {
-    if (s.temporary || selected.id !== current()?.id) {
+    if (s.temporary || selected.id !== active?.id) {
       S.selectLocation(selected.id);
       a.resetSession();
     }
     go("results");
   };
-  const temp = primary("一時検索する", "search", "temporary");
-  const add = primary("地点を追加", "plus", "add");
-  return page(
+  const edit = () => {
+    s.candidate = s.edit = selected;
+    s.registering = true;
+    go("edit");
+  };
+  const add = button("地点を追加", "plus", "add", list.length ? "add-place" : "primary");
+  const temp = button("一時検索する", "search", "temporary");
+  if (!selected) {
+    return placePage(
+      manage ? "地点管理" : "検索地点を選ぶ",
+      message(
+        "map-pinned",
+        "検索する場所を選びましょう",
+        para("よく使う駅や住所を登録すると、次回からすぐに周辺のお店を探せます。"),
+        add,
+        temp,
+        !S.isDemo() && button("デモを試す", "play", "demo"),
+      ),
+      null,
+      active ? "results" : "guide",
+      active ? "店舗一覧に戻る" : "使い方ガイドに戻る",
+    );
+  }
+  const item = (place) => {
+    const chosen = selected.id === place.id;
+    const node = button(
+      [
+        el(".place-icon", icon(icons[place.source] || "map-pin")),
+        el(
+          ".place-text",
+          el("span", el("b", place.label), active?.id === place.id && el("small.using", "使用中")),
+          el("small", place.address || place.lat.toFixed(5) + " / " + place.lng.toFixed(5)),
+        ),
+        icon(chosen ? "circle-check" : "circle"),
+      ],
+      null,
+      () => {
+        s.place = place;
+        previewSelection();
+      },
+      chosen ? "place-item.chosen" : "place-item",
+    );
+    node.setAttribute("aria-pressed", chosen);
+    return node;
+  };
+  const items = el(".place-list", list.map(item));
+  // 地図を更新した後も、スクロール中の一覧で選択した地点を見失わないようにする。
+  const previous = document.querySelector(".place-list")?.scrollTop || 0;
+  requestAnimationFrame(() => {
+    if (!items.isConnected) return;
+    const chosen = items.querySelector(".chosen");
+    const bottom = chosen.offsetTop + chosen.offsetHeight;
+    items.scrollTop = Math.min(chosen.offsetTop, Math.max(previous, bottom - items.clientHeight));
+  });
+  return placePage(
     manage ? "地点管理" : "検索地点を選ぶ",
     panel(
-      h("map-pin", "登録地点" + (manage ? "　" + list.length + "件" : "")),
-      list.length
-        ? group(
-            list.map((v, i) =>
-              row(
-                i === 1 ? "trees" : i === 2 ? "book-open" : icons[v.source] || "map-pin",
-                v.label,
-                () => {
-                  s.place = v;
-                  a.render();
-                },
-                (current()?.id === v.id ? "使用中　" : "") + (v.address || "登録地点"),
-                v.id === selected.id,
-              ),
-            ),
-          )
-        : para("登録地点がありません。駅名や住所、現在地から探せます。"),
-      manage
-        ? [
-            pair(
-              selected &&
-                button("編集する", "pencil", () => {
-                  s.candidate = s.edit = selected;
-                  s.registering = true;
-                  go("edit");
-                }),
-              add,
-            ),
-            button("一時検索する", "search", "temporary"),
-          ]
-        : [temp, button("地点を管理する", "map-pinned", "locations")],
-    ),
-    selected
-      ? overview(selected, primary(manage ? "周辺のお店を探す" : "この地点で探す", "search", select))
-      : panel(
-          artwork(),
-          h("map-pinned", "よく使う地点を登録"),
-          para("地点を登録すると、次回からすぐに周辺のお店を探せます。"),
-          manage ? button("デモを試す", "play", "demo") : add,
-        ),
-    current() ? "results" : "guide",
-    current() ? "店舗一覧に戻る" : "使い方ガイドに戻る",
-  );
-}
-function method() {
-  const address = (m) => () => {
-    s.method = m;
-    s.query = "";
-    go("address");
-  };
-  return page(
-    s.registering ? "地点を追加" : "一時検索",
-    panel(
-      h("search", "検索方法を選ぶ"),
-      para(s.registering ? "登録する場所を選んでください。" : "今回だけ使う地点を選んでください。"),
-      group(
-        row("map-pin", "住所で探す", address("address")),
-        row("train-front", "駅名で探す", address("station")),
-        row(
-          "locate-fixed",
-          "現在地を使う",
-          S.isDemo() ? null : "gps",
-          S.isDemo() ? "デモでは利用できません" : "端末の位置情報を使用",
-        ),
-        row("crosshair", "緯度・経度を入力", "coordinates"),
-        row("map", "地図から選ぶ", "picker"),
+      el(
+        ".place-heading",
+        h("map-pinned", "登録地点"),
+        el("b.place-count", list.length + "件"),
+        manage ? add : button("地点管理", "settings", "locations"),
       ),
+      items,
+      temp,
     ),
     panel(
-      artwork(),
-      h("map-pin", s.registering ? "地点を登録して探す" : "保存せずに探せます"),
-      para(
-        s.registering
-          ? "登録地点と検索条件はこの端末に保存します。"
-          : "ページを再読み込みすると一時地点は消えます。いつもの登録地点や検索条件は変わりません。",
+      el(
+        ".place-heading",
+        h(icons[selected.source] || "map-pin", selected.label),
+        manage && button("編集する", "pencil", edit),
       ),
-      button("登録地点から選ぶ", "list", "choose"),
+      selected.address && para(selected.address),
+      primary(manage ? "周辺のお店を探す" : "この地点で探す", "search", select),
+      overviewMap(selected),
     ),
-    s.registering ? "locations" : "choose",
-    s.registering ? "地点管理に戻る" : "地点選択に戻る",
+    active ? "results" : "guide",
+    active ? "店舗一覧に戻る" : "使い方ガイドに戻る",
   );
 }
 function address(back) {
@@ -190,22 +197,34 @@ function address(back) {
       if (!query.isConnected || marker !== s.pendingPlace) return;
       s.query = q;
       s.candidates = result.candidates.filter((v) => S.validCoordinates(v.lat, v.lng));
-      s.candidate = s.candidates[0];
-      if (!s.candidate) toast("候補が見つかりません。入力を変えてください。");
+      if (s.candidates.length) s.candidate = s.candidates[0];
+      else toast("候補が見つかりません。入力を変えてください。");
       a.render();
     } finally {
       search.disabled = false;
-      search.replaceChildren("検索する");
+      search.replaceChildren(icon("search"), "検索する");
     }
   };
   const search = primary("検索する", "search", find);
   query.input.onkeydown = (e) => {
-    if (e.key === "Enter" && !e.isComposing) run(find);
+    if (e.key === "Enter" && !e.isComposing && !search.disabled) run(find);
   };
-  return page(
-    "住所・駅名で検索",
+  query.input.oninput = () => {
+    s.pendingPlace = null;
+    s.query = query.input.value;
+    if (!s.candidates.length) return;
+    s.candidates = [];
+    // 変換中の入力欄を作り直さず、前の検索語の候補と決定ボタンを取り除く。
+    const container = query.closest(".columns");
+    M.hideLocationOverview();
+    container.querySelector(".place-candidates").remove();
+    container.lastElementChild.replaceWith(otherMethods());
+  };
+  const title = s.page === "address" ? "住所・駅名で検索" : s.registering ? "地点を追加" : "一時検索";
+  return placePage(
+    title,
     panel(
-      h("search", "検索の種類"),
+      h("search", "住所・駅名で探す"),
       choices(
         [
           ["address", "住所"],
@@ -221,23 +240,30 @@ function address(back) {
       ),
       query,
       search,
-      s.candidates.length > 0 && [
-        h("list", "候補から選択"),
-        group(
-          s.candidates.map((v) =>
-            row(
-              icons[mode],
-              v.label,
-              () => {
-                s.candidate = v;
-                a.render();
-              },
-              v.address,
-              v === s.candidate,
+      para(
+        S.isDemo()
+          ? "デモでは「みどり駅」などの架空の地点を検索できます。"
+          : "検索語をGeoapifyに送信します。",
+      ),
+      s.candidates.length > 0 &&
+        el(
+          ".place-candidates",
+          h("list", "候補から選択"),
+          group(
+            s.candidates.map((v) =>
+              row(
+                icons[v.source] || icons[mode],
+                v.label,
+                () => {
+                  s.candidate = v;
+                  previewSelection();
+                },
+                v.address,
+                v === s.candidate,
+              ),
             ),
           ),
         ),
-      ],
     ),
     s.candidates.length
       ? overview(
@@ -246,15 +272,30 @@ function address(back) {
             use(s.candidate),
           ),
         )
-      : panel(
-          artwork(),
-          note(
-            S.isDemo()
-              ? "デモでは「みどり駅」など、架空の地点を検索できます。"
-              : "検索語をGeoapifyに送信します。",
-          ),
-        ),
+      : otherMethods(),
     ...back,
+  );
+}
+function otherMethods() {
+  return panel(
+    h("map-pin", "ほかの方法で探す"),
+    group(
+      row("map", "地図から選ぶ", "picker"),
+      row(
+        "locate-fixed",
+        "現在地を使う",
+        S.isDemo() ? null : "gps",
+        S.isDemo() ? "デモでは利用できません" : "端末の位置情報を使用",
+      ),
+      row("crosshair", "緯度・経度を入力", "coordinates"),
+    ),
+    note(
+      s.registering
+        ? S.isDemo()
+          ? "デモでの変更は端末に保存されません。"
+          : "地点名と場所を確認してから、この端末に登録します。"
+        : "今回だけ使う地点です。再読み込みすると元の登録地点に戻ります。",
+    ),
   );
 }
 function coords(place) {
@@ -278,16 +319,15 @@ function coordinatePage(back) {
     if (!S.validCoordinates(place.lat, place.lng)) throw Error("ERR_COORD_AREA");
     return place;
   };
-  return page(
+  return placePage(
     "緯度・経度の入力",
     panel(
       h("crosshair", "座標を入力"),
       para("日本国内の地点を十進法の緯度・経度で指定します。"),
-      lat,
-      lng,
+      pair(lat, lng),
       primary("地図で確認する", "map", () => {
         s.candidate = read();
-        a.render();
+        previewSelection();
       }),
       note("地図の位置を確認してから、検索地点を決定してください。"),
     ),
@@ -306,14 +346,14 @@ function picker(back) {
     s.candidate = { ...place, label: "地図で選んだ地点" };
     position.replaceChildren(coords(place));
   };
-  return page(
+  return placePage(
     "地図で地点を選択",
-    panel(map),
+    panel(h("map", "ピンの位置を確認"), map),
     panel(
-      h("locate-fixed", "地図の中心を選択"),
-      para("地図をタップするか、ピンを移動して地点を指定してください。"),
+      h("locate-fixed", "選択中の位置"),
+      para("地図をタップするか、ピンを移動して場所を選んでください。"),
       position,
-      primary("ここを検索地点にする", "map-pin", () => use(s.candidate)),
+      primary(s.registering ? "この地点を使う" : "ここを検索地点にする", "map-pin", () => use(s.candidate)),
       button("緯度・経度を入力", "crosshair", "coordinates"),
       button("住所・駅名で探す", "search", "address"),
     ),
@@ -322,9 +362,22 @@ function picker(back) {
 }
 function editor(edit) {
   const place = s.candidate || s.edit;
-  const name = field("地点名", s.edit?.label || place.label, "例　自宅", "pencil");
-  const address = field("住所・駅名", place.address || "", "", "map-pin", 500);
+  const name = field("地点名", s.placeDraft?.label ?? s.edit?.label ?? place.label, "例　自宅", "pencil");
+  const address = field(
+    "住所・駅名（任意）",
+    s.placeDraft?.address ?? place.address ?? "",
+    "",
+    "map-pin",
+    500,
+  );
+  const remember = () => {
+    s.placeDraft = { label: name.input.value, address: address.input.value, place };
+  };
   const save = () => {
+    if (!name.input.value.trim()) {
+      name.input.focus();
+      return toast("地点名を入力してください。");
+    }
     const v = S.saveLocation({
       ...place,
       id: edit ? s.edit.id : undefined,
@@ -332,37 +385,62 @@ function editor(edit) {
       address: address.input.value,
     });
     if (!edit || current()?.id === v.id) a.resetSession();
+    s.place = v;
+    s.placeDraft = null;
     go(edit ? "locations" : "results");
+    toast(edit ? "変更を保存しました。" : "地点を登録しました。");
   };
-  return page(
+  return placePage(
     edit ? "地点を編集" : "地点を登録",
     panel(
       h(edit ? "pencil" : "map-pin", edit ? "登録内容" : "登録する場所"),
       name,
       address,
-      button("場所を変更する", "map", () => {
-        s.registering = true;
-        go("picker");
-      }),
+      para("住所・駅名を入力してもピンは移動しません。検索の中心は地図で変更できます。"),
       edit
         ? [
             pair(button("キャンセル", "x", "locations"), primary("変更を保存", "check", save)),
-            button("この地点を削除", "trash-2", "delete"),
+            button(
+              "この地点を削除",
+              "trash-2",
+              () => {
+                remember();
+                go("delete");
+              },
+              "remove-place",
+            ),
           ]
-        : [
-            note("この地点を登録すると、登録した地点はいつでも変更できます。"),
-            primary("地点を登録する", "plus", save),
-          ],
+        : primary("地点を登録する", "plus", save),
     ),
-    overview(place),
+    panel(
+      el(
+        ".place-heading",
+        h("map-pin", "検索の中心"),
+        button("場所を変更する", "map", () => {
+          remember();
+          s.registering = true;
+          go("picker");
+        }),
+      ),
+      overviewMap(place),
+    ),
     "locations",
     "地点管理に戻る",
   );
 }
 export function locations(p) {
   if (p === "choose" || p === "locations") return selectPlace(p === "locations");
-  if (p === "temporary" || p === "add") return method();
-  const back = [s.registering ? "add" : "temporary", "検索方法に戻る"];
+  if (p === "temporary" || p === "add")
+    return address(s.registering ? ["locations", "地点管理に戻る"] : ["choose", "地点選択に戻る"]);
+  const back = s.placeDraft
+    ? [
+        () => {
+          s.candidate = s.placeDraft.place;
+          go(s.edit ? "edit" : "register");
+        },
+        "入力内容に戻る",
+      ]
+    : [s.registering ? "add" : "temporary", "検索方法に戻る"];
   if (p === "address") return address(back);
   if (p === "coordinates") return coordinatePage(back);
   if (p === "picker") return picker(back);
@@ -372,11 +450,10 @@ export function locations(p) {
       "地点の削除確認",
       message(
         "triangle-alert",
-        "この地点を削除しますか？",
+        "「" + s.edit.label + "」を削除しますか？",
+        s.edit.address && para(s.edit.address),
         para(
-          "「" +
-            s.edit.label +
-            "」の検索条件とプリセット" +
+          "この地点の検索条件とプリセット" +
             S.countLocationRelations(s.edit.id).presets +
             "件も削除します。この操作は取り消せません。",
         ),
