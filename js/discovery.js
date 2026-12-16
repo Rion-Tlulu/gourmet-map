@@ -220,7 +220,7 @@ export function list() {
     ".toolbar",
     button(el("span", current().label), "map-pin", "choose", "", "chevron-down"),
     button("絞り込み", "sliders-horizontal", "filters", "mobile.primary"),
-    button(f.keyword || "店名で検索", "search", "keyword", "desktop"),
+    button(el("span", f.keyword || "店名で検索"), "search", "keyword", "desktop"),
     button(rangeLabel(f), "route", "range", "desktop", "chevron-down"),
     button("ジャンル", "utensils", "genre", "desktop", "chevron-down"),
     button("詳細条件", "sliders-horizontal", "filters", "desktop", "chevron-down"),
@@ -489,10 +489,13 @@ function comparison(p) {
       panel(
         h("square-check", "比較するお店  " + selected.length + " / 3店"),
         !selected.length && para("一覧で「比較する」にチェックを入れてください。"),
-        selected.map((shop) => [
-          preview(shop),
-          button("比較から外す", "square-check", () => compare(shop.id), "chosen"),
-        ]),
+        selected.map((shop) =>
+          el(
+            ".compare-item",
+            preview(shop),
+            button("比較から外す", "square-check", () => compare(shop.id), "chosen"),
+          ),
+        ),
       ),
       panel(
         h("files", "2〜3店を比較できます"),
@@ -523,7 +526,7 @@ function comparison(p) {
       el(
         ".metric",
         el("b", label),
-        selected.map((v) => el("span", el("b.mobile", v.name), get(v) || "不明")),
+        selected.map((v) => el("span", el("b.sr-only", v.name + "　"), get(v) || "不明")),
       ),
     ),
   );

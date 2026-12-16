@@ -94,8 +94,7 @@ export const table = (entries) =>
 export function page(title, left, right, back = "results", label = "店舗一覧に戻る") {
   return el(
     ".page",
-    button(label, "chevron-left", back, "back"),
-    el("h1", title),
+    el(".page-title", button(label, "chevron-left", back, "back"), el("h1", title)),
     el(right ? ".columns" : ".single", left, right),
   );
 }

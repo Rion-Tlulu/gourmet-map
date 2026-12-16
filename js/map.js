@@ -225,11 +225,13 @@
     }).setView([location.lat, location.lng], C.MAP_ZOOM);
 
     setupMapA11y(restaurantMap, "店舗地図");
-    restaurantMap.on("moveend", () => {
+    restaurantMap.on("moveend", ({ target }) => {
+      // リサイズ直後の画面遷移では、破棄した地図のイベントが遅れて届く。
+      if (target !== restaurantMap) return;
       const moved = originMarker && restaurantMap.getCenter().distanceTo(originMarker.getLatLng()) > 15;
       const around = document.getElementById("around");
       if (around) around.hidden = !moved && !around.hasAttribute("data-always");
-      document.getElementById("restaurant-map").classList.toggle("is-moved", Boolean(moved));
+      target.getContainer().classList.toggle("is-moved", Boolean(moved));
     });
     document.getElementById("map-toolbar").append(
       restaurantMap.zoomControl.getContainer(),

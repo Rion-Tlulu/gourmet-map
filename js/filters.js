@@ -115,8 +115,7 @@ function links(f, preset = false) {
 function results(save = false) {
   const list = matches(s.draft);
   return panel(
-    h("search", "条件に合うお店"),
-    el("b.count", list.length + "件"),
+    el(".match-count", h("search", "条件に合うお店"), el("b.count", list.length + "件")),
     list.slice(0, 2).map(preview),
     primary(list.length + "件のお店を見る", "list", apply),
     button("条件をリセット", "rotate-ccw", () => a.apply(S.defaultFilters())),
@@ -175,10 +174,7 @@ function filterHome(keyword) {
             links(f),
             h("arrow-up-down", "並び替え"),
             choices(Object.entries(sorts), f.sort, (v) => mutate({ sort: v })),
-            el(
-              ".mobile.stack",
-              button(matches(f).length + "件のお店を見る", "list", apply, "primary.apply-mobile"),
-            ),
+            button(matches(f).length + "件のお店を見る", "list", apply, "primary.mobile.apply-mobile"),
           ],
     ),
     result,
@@ -410,12 +406,15 @@ export function filters(p) {
       ...back,
     );
   }
-  const select = (keys) =>
-    choices(
+  const select = (keys) => {
+    const options = choices(
       keys.map((k) => [k, Q.CONDITIONS[k]]),
       f.conditions,
       (k) => mutate({ conditions: flip(f.conditions, k) }),
     );
+    options.classList.add("services");
+    return options;
+  };
   return page(
     "設備・サービス",
     panel(
