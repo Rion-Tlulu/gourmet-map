@@ -54,12 +54,14 @@ UI・UX・UD・アクセシビリティを意識した画面設計と、
 python -m http.server 8000 --bind 127.0.0.1
 ```
 
-初回は「デモで試す（架空データ）」を選びます。36店舗のうち最初の20件が表示されます。
+初回は「デモを試す」から「デモを始める」を選びます。架空の24店舗のうち最初の20件が表示されます。
 絞り込み、比較、抽選、地図の移動、集計をAPIキーなしで確認できます。
 デモ中はGPS・共有・外部API・外部地図・店舗の自動更新を停止します。
 「通常に戻る」でデモの変更は破棄されます。
 
 ![架空の店舗と地図を表示したデモ画面](docs/demo.png)
+
+[スマートフォンでの表示例](docs/demo-mobile.png)
 
 ## 04. 主な機能
 
@@ -88,14 +90,14 @@ python -m http.server 8000 --bind 127.0.0.1
 | バックエンド      | Google Apps Script（GAS）              |
 | フロントエンド    | HTML / CSS / JavaScript                |
 | API利用管理       | Googleスプレッドシート                 |
-| CSSフレームワーク | Tailwind CSS 3.4.17 / Bootstrap        |
+| CSSフレームワーク | Tailwind CSS 3.4.17        |
 | 店舗情報取得      | ホットペッパーグルメAPI                |
 | 位置情報取得      | Geoapify Geocoding API                 |
 | 地図表示          | Leaflet / OpenStreetMap                |
 | 外部地図リンク    | Google Maps URLs                       |
 | データ保存        | LocalStorage / JSON                    |
-| アイコン          | Font Awesome Free                      |
-| 集計・表示        | Chart.js 4.5.1・システムフォント |
+| アイコン          | Lucide 0.468.0                      |
+| 集計・表示        | CSS棒グラフ・数値表・システムフォント |
 | オフライン起動    | Web App Manifest・Service Worker |
 | ホスティング      | GitHub Pages                           |
 | 品質管理          | GitHub Actions / Dependabot / Gitleaks |

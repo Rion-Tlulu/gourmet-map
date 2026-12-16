@@ -80,6 +80,8 @@
       map.attributionControl.addAttribution("架空の街・模式図");
       L.tileLayer("./assets/images/demo-map.svg", { minZoom: 10, maxZoom: 19,
         tileSize: 640, maxNativeZoom: 13 }).addTo(map);
+      // 駅を基準に模式図を固定して、拡大や移動でも同じ街を表示する。
+      L.imageOverlay("./assets/images/demo-map.svg", L.latLng(GM.Demo.origin).toBounds(8850)).addTo(map);
       return;
     }
     const tiles = L.tileLayer(C.MAP_TILE_URL, {
@@ -130,7 +132,7 @@
 
     const icon = document.createElement("i");
 
-    icon.className = "fa-solid fa-" + name;
+    icon.textContent = name === "heart" ? "♥" : "";
     icon.setAttribute("aria-hidden", "true");
 
     node.append(icon);
@@ -225,7 +227,8 @@
     setupMapA11y(restaurantMap, "店舗地図");
     restaurantMap.on("moveend", () => {
       const moved = originMarker && restaurantMap.getCenter().distanceTo(originMarker.getLatLng()) > 15;
-      document.getElementById("around").hidden = !moved;
+      const around = document.getElementById("around");
+      if (around) around.hidden = !moved && !around.hasAttribute("data-always");
       document.getElementById("restaurant-map").classList.toggle("is-moved", Boolean(moved));
     });
     document.getElementById("map-toolbar").append(
@@ -246,7 +249,7 @@
       typeof L.markerClusterGroup === "function"
         ? L.markerClusterGroup({
             animate: false,
-            maxClusterRadius: 58,
+            maxClusterRadius: 39,
             spiderfyOnMaxZoom: true,
             showCoverageOnHover: false,
           })
@@ -270,7 +273,14 @@
         button.type = "button";
         const icon = L.DomUtil.create("i", "fa-solid fa-location-crosshairs", button);
         icon.setAttribute("aria-hidden", "true");
-        button.append("中心に戻す");
+        button.setAttribute("aria-label", "中心に戻す");
+        const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        const use = document.createElementNS(svg.namespaceURI, "use");
+        svg.classList.add("icon");
+        svg.setAttribute("viewBox", "0 0 24 24");
+        use.setAttribute("href", "./assets/vendor/icons.svg#locate-fixed");
+        svg.append(use);
+        button.append(svg);
 
         L.DomEvent.disableClickPropagation(bar);
 
@@ -289,7 +299,7 @@
     return new Recenter().addTo(map);
   }
 
-  function showRestaurants(location, shops, radiusM, favoriteIds, onSelect, fit = true, onPreview = null) {
+  function showRestaurants(location, shops, radiusM, favoriteIds, onSelect, fit = true, onPreview = null, diagramIndex = null) {
     if (!location) {
       throw new Error("ERR_LOCATION");
     }
@@ -318,7 +328,7 @@
     originLabel.textContent = location.label;
 
     originMarker.bindTooltip(originLabel, {
-      permanent: true,
+      permanent: false,
       direction: "bottom",
       offset: [0, 4],
       className: "gm-origin-tooltip",
@@ -343,8 +353,16 @@
 
       const isFavorite = favorites.has(shop.id);
 
-      const marker = L.marker([shop.lat, shop.lng], {
-        icon: createShopIcon(isFavorite, markers.length + 1),
+      // デモ一覧の模式図では、画面内のカードに対応する2本のピンを離して描く。
+      // 店舗地図や通常検索の位置、距離・集計の計算には元の座標を使う。
+      let position = [shop.lat, shop.lng];
+      if (diagramIndex !== null) {
+        const point = map.project(center, 15);
+        const scale = map.project(L.latLng(center).toBounds(radiusM * 2).getNorthEast(), 15).x - point.x;
+        position = map.unproject(point.add(markers.length ? [scale*.53, -scale*.27] : [-scale*.66, scale*.38]),15);
+      }
+      const marker = L.marker(position, {
+        icon: createShopIcon(isFavorite, (diagramIndex || 0) + markers.length + 1),
         title: shop.name,
         alt: shop.name + (isFavorite ? "（お気に入り）" : ""),
         keyboard: true,
@@ -382,7 +400,7 @@
 
     if (fit) {
       map.fitBounds(homeBounds, {
-        padding: [24, 24],
+        padding: diagramIndex !== null ? [0, 0] : [24, 24],
         animate: false,
       });
     }
@@ -532,7 +550,7 @@
       radius,
       color: "#c34318",
       fillColor: "#f59a47",
-      fillOpacity: 0.09,
+      fillOpacity: GM.Storage.isDemo() ? 0.015 : 0.09,
       dashArray: "7 5",
       weight: 2,
       interactive: false,
@@ -545,7 +563,8 @@
       detailMap.remove();
       detailMap = null;
     }
-    document.getElementById("detail-map").hidden = true;
+    const node = document.getElementById("detail-map");
+    if (node) node.hidden = true;
   }
 
   function showDetail(origin, shop, radius) {
@@ -568,7 +587,7 @@
     detailMap.fitBounds([start, end], { padding: [65, 50], maxZoom: 16, animate: false });
   }
 
-  function showLocationOverview(location, resetView) {
+  function showLocationOverview(location, resetView, radius = C.MAX_RADIUS_M) {
     const L = getLeaflet();
     const center = [location.lat, location.lng];
 
@@ -582,7 +601,7 @@
     }
 
     overviewLayers.clearLayers();
-    const circle = searchCircle(center, C.MAX_RADIUS_M).addTo(overviewLayers);
+    const circle = searchCircle(center, radius).addTo(overviewLayers);
     const marker = L.marker(center, { icon: createOriginIcon(location.source), title: location.label });
     const label = document.createElement("span");
     label.textContent = location.label;

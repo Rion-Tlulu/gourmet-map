@@ -40,7 +40,7 @@ flowchart LR
 
 ```text
 gourmet-map/
-├─ index.html              画面（1ページ構成。モーダル・各画面の HTML）
+├─ index.html              共通ヘッダー・メイン領域・モバイルナビ
 ├─ css/app.css             Tailwind で生成した CSS（直接編集しない）
 ├─ tailwind/               CSS の元（input.css・tailwind.config.js）
 ├─ js/
@@ -51,8 +51,11 @@ gourmet-map/
 │  ├─ search.js            店舗取得・絞り込み・並び替え・設備条件の判定
 │  ├─ map.js               Leaflet による地図（店舗地図・地点選択地図）
 │  ├─ ui.js                画面部品（el() で安全に DOM を作る）
-│  ├─ demo.js              架空の36店舗・地点・プリセット
-│  ├─ discovery.js         一時地点、モード切替、比較・抽選の選択状態
+│  ├─ demo.js              架空の24店舗・地点・プリセット
+│  ├─ discovery.js         店舗一覧・地図・詳細・比較・抽選・集計画面
+│  ├─ locations.js         地点の選択・検索・登録・編集・削除
+│  ├─ filters.js           検索条件・プリセット
+│  ├─ settings.js          表示・自動更新・データ管理・サポート
 │  ├─ insights.js          比較・集計・抽選・徒歩経路
 │  ├─ pwa.js               インストールと更新案内
 │  └─ app.js               画面遷移・取得制御・UIイベント
@@ -90,15 +93,15 @@ gourmet-map/
 | 予算・概算徒歩・設備 | `js/search.js`、`js/storage.js` | `mapShop_` | EX-02・06・10 |
 | 一時検索・地図再検索 | `js/discovery.js`、`js/map.js` | 通常検索と共用 | EX-07・09 |
 | オフライン起動・更新 | `sw.js`、`js/pwa.js` | なし | EX-11 |
-| 地点の登録・編集・削除 | `js/app.js`（06〜08章）、`js/storage.js`（08章）、`js/map.js`（地点選択地図） | `geocode_`（住所・駅名） | LOC-01〜08 |
-| 店舗の取得・更新 | `js/app.js` の `fetchRestaurants`、`js/search.js` の `fetchNearby`、`js/api.js` | `searchShops_`・`fetchJson_` | API-01〜06 |
-| 絞り込み・並び替え | `js/search.js` の `filter`・`classify`、`js/app.js`（14章） | なし | SR-01〜11 |
-| 店舗詳細・共有 | `js/app.js` の `openShop`（13章） | `mapShop_`（返却項目の許可リスト） | 6章・SH-01〜02 |
+| 地点の登録・編集・削除 | `js/locations.js`、`js/storage.js`（08章）、`js/map.js`（地点選択地図） | `geocode_`（住所・駅名） | LOC-01〜08 |
+| 店舗の取得・更新 | `js/app.js` の `search`、`js/search.js` の `fetchNearby`、`js/api.js` | `searchShops_`・`fetchJson_` | API-01〜06 |
+| 絞り込み・並び替え | `js/search.js` の `filter`・`classify`、`js/filters.js` | なし | SR-01〜11 |
+| 店舗詳細・共有 | `js/discovery.js` の `shopPage`・`shopSub` | `mapShop_`（返却項目の許可リスト） | 6章・SH-01〜02 |
 | 地図 | `js/map.js` | なし | MAP-01〜04 |
-| お気に入り（無効） | `js/app.js`（16章）、`js/search.js` の `fetchFavorites` | `searchFavorites_` | FAV-01〜02 |
-| プリセット | `js/app.js`（17章）、`js/storage.js`（10章） | なし | PRE-01〜02 |
-| 設定・データ管理 | `js/app.js`（18〜19章）、`js/storage.js`、`js/boot.js` | なし | UX-07・DATA-01〜06 |
-| お知らせ・ステータス | `js/app.js`（20章） | `getStatus_`・`publicNotices_`（`PUBLIC_NOTICE`）・`readServiceStatus_` | MON-05 |
+| お気に入り（無効） | `js/search.js` の `fetchFavorites` | `searchFavorites_` | FAV-01〜02 |
+| プリセット | `js/filters.js`、`js/storage.js`（10章） | なし | PRE-01〜02 |
+| 設定・データ管理 | `js/settings.js`、`js/storage.js`、`js/boot.js` | なし | UX-07・DATA-01〜06 |
+| お知らせ・ステータス | `js/settings.js`・`js/app.js` | `getStatus_`・`publicNotices_`（`PUBLIC_NOTICE`）・`readServiceStatus_` | MON-05 |
 | 停止・メンテナンス | `index.html` の `#maintenance-banner` | `ensureServiceAvailable_`・`stopReason_`（`SERVICE_STOPPED`・`API_ENABLED`）・`diagnose` | MON-06 |
 | API利用集計・診断 | システムステータス | `reserveExternalCall_`（Code.gs）、`recordApiUsage`・`diagnose`（Operations.gs） | 要件定義書 6章 |
 
@@ -226,7 +229,7 @@ CI に加えて、ブラウザで以下を確認する。
 
 ### v1.0.1 の操作確認
 
-1. 新規ブラウザでガイドからデモを開き、開発者ツールで外部通信がないことを確認する。20件から36件まで追加表示し、3店を比較する。4店目の追加が拒否されること、再抽選で直前の店が除かれること、分析の表の合計が全該当数と一致することを確認する。
+1. 新規ブラウザでガイドからデモを開き、開発者ツールで外部通信がないことを確認する。20件から24件まで追加表示し、3店を比較する。4店目の追加が拒否されること、再抽選で直前の店が除かれること、分析の表の合計が全該当数と一致することを確認する。
 2. デモの地図を矢印キーで動かし、「この周辺を検索」で一時地点に変更する。登録地点へ戻り、条件が復元されることを確認する。320・390・640・768・960・1024・1200・1440pxで幅、拡大時の操作とフォーカスを確認する。
 3. 開発環境の模擬APIで通常検索を遅延させ、検索途中でデモへ切り替える。遅れて届いた結果が表示されないことを確認する。正常0件、欠損、日次制限、24時間の期限切れも別々に確認する。
 4. 一時検索の座標が保存領域やバックアップに混入しないことを確認する。「地点として登録」から登録し、旧版バックアップの検証・復元、削除ダイアログのキャンセルを確認する。

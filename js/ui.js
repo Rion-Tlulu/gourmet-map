@@ -1,429 +1,216 @@
-/**
- * 画面部品の共通処理（要素生成・読み上げ通知・モーダル・トースト・確認ダイアログ）
- *
- * - 外部データは el() の text（textContent）で描画し、innerHTML は使用しない（SEC-03）。
- * - Bootstrap を読み込めない場合も、簡易的にモーダルを開閉できるようにしている。
- * 依存：Bootstrap（同梱）
- */
-(function (GM) {
-  "use strict";
-
-  const $ = (id) => document.getElementById(id);
-
-  /* ====================================
-       01. 要素生成（外部データは textContent で描画）
-    ==================================== */
-
-  /**
-   * el("button", { className: "x", text: "y", attrs: { type: "button" }, on: { click } }, child...)
-   */
-  function el(tag, options = {}, ...children) {
-    const node = document.createElement(tag);
-
-    if (options.className) node.className = options.className;
-
-    if (options.text !== undefined && options.text !== null) {
-      node.textContent = String(options.text);
-    }
-
-    for (const [name, value] of Object.entries(options.attrs || {})) {
-      if (value === false || value === null || value === undefined) continue;
-
-      node.setAttribute(name, value === true ? "" : String(value));
-    }
-
-    for (const [name, value] of Object.entries(options.dataset || {})) {
-      node.dataset[name] = value;
-    }
-
-    for (const [name, handler] of Object.entries(options.on || {})) {
-      node.addEventListener(name, handler);
-    }
-
-    for (const child of children.flat()) {
-      if (child === null || child === undefined || child === false) continue;
-
-      node.append(child instanceof Node ? child : document.createTextNode(child));
-    }
-
-    return node;
-  }
-
-  // 装飾アイコンは読み上げ対象外（UX-04）
-  function icon(name, style = "solid", extraClass = "") {
-    return el("i", {
-      className: `fa-${style} fa-${name} ${extraClass}`.trim(),
-      attrs: { "aria-hidden": "true" },
-    });
-  }
-
-  function srOnly(text) {
-    return el("span", { className: "visually-hidden", text });
-  }
-
-  /* ====================================
-       02. 支援技術への通知（UX-05）
-    ==================================== */
-
-  let announceTimer = null;
-
-  function announce(message) {
-    const region = $("sr-announcer");
-
-    if (!region) return;
-
-    region.textContent = "";
-
-    clearTimeout(announceTimer);
-
-    // 同じ文言でも読み上げられるよう一度空にしてから設定
-    announceTimer = setTimeout(() => {
-      region.textContent = message;
-    }, 50);
-  }
-
-  /* ====================================
-       03. モーダル（Bootstrap Modal）
-    ==================================== */
-
-  const returnFocus = new WeakMap();
-  const fallbackFocus = new WeakMap();
-
-  function hasBootstrap() {
-    return Boolean(window.bootstrap?.Modal);
-  }
-
-  // Bootstrapが読み込めない場合の簡易フォールバック
-  function fallbackShow(node) {
-    node.classList.add("show", "gm-fallback-open");
-    node.style.display = "block";
-    node.removeAttribute("aria-hidden");
-    node.setAttribute("aria-modal", "true");
-    node.setAttribute("role", "dialog");
-    document.body.classList.add("modal-open");
-
-    node.dispatchEvent(new Event("shown.bs.modal"));
-    node.dispatchEvent(new Event("shown.bs.offcanvas"));
-  }
-
-  function fallbackHide(node) {
-    node.classList.remove("show", "gm-fallback-open");
-    node.style.display = "";
-    node.setAttribute("aria-hidden", "true");
-    node.removeAttribute("aria-modal");
-    document.body.classList.remove("modal-open");
-
-    node.dispatchEvent(new Event("hidden.bs.modal"));
-    node.dispatchEvent(new Event("hidden.bs.offcanvas"));
-  }
-
-  document.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || hasBootstrap()) return;
-
-    const open = document.querySelector(".gm-fallback-open");
-
-    if (open && open.dataset.bsKeyboard !== "false") {
-      fallbackHide(open);
-    }
-  });
-
-  function setupReturnFocus(node, eventName) {
-    if (node.dataset.gmFocusBound) return;
-
-    node.dataset.gmFocusBound = "true";
-
-    node.addEventListener(eventName, () => {
-      const trigger = returnFocus.get(node);
-
-      returnFocus.delete(node);
-
-      // 元の操作位置へ復帰（UX-05）
-      if (
-        trigger?.isConnected &&
-        trigger.getClientRects().length &&
-        !trigger.closest("[hidden], .modal:not(.show), .offcanvas:not(.show)")
-      ) {
-        trigger.scrollIntoView({ block: "nearest", inline: "nearest" });
-        trigger.focus({ preventScroll: true });
-        return;
-      }
-
-      const fallback = fallbackFocus.get(node);
-
-      fallbackFocus.delete(node);
-
-      if (typeof fallback === "function" && fallback()) return;
-
-      $("main-content")?.focus();
-    });
-  }
-
-  function showModal(id, options = {}) {
-    const node = $(id);
-
-    returnFocus.set(node, options.trigger || document.activeElement);
-
-    if (options.fallbackFocus) {
-      fallbackFocus.set(node, options.fallbackFocus);
-    }
-
-    setupReturnFocus(node, "hidden.bs.modal");
-
-    if (hasBootstrap()) {
-      window.bootstrap.Modal.getOrCreateInstance(node).show();
-    } else {
-      fallbackShow(node);
-    }
-  }
-
-  function hideModal(id) {
-    const node = $(id);
-
-    if (!node.classList.contains("show")) return;
-
-    if (hasBootstrap()) {
-      window.bootstrap.Modal.getOrCreateInstance(node).hide();
-    } else {
-      fallbackHide(node);
-    }
-  }
-
-  function isOpen(id) {
-    return $(id)?.classList.contains("show") || false;
-  }
-
-  /* ====================================
-       04. オフキャンバス（Bootstrap Offcanvas）
-    ==================================== */
-
-  function showOffcanvas(id, options = {}) {
-    const node = $(id);
-
-    returnFocus.set(node, options.trigger || document.activeElement);
-
-    setupReturnFocus(node, "hidden.bs.offcanvas");
-
-    if (window.bootstrap?.Offcanvas) {
-      window.bootstrap.Offcanvas.getOrCreateInstance(node).show();
-    } else {
-      fallbackShow(node);
-    }
-  }
-
-  function hideOffcanvas(id) {
-    const node = $(id);
-
-    if (!node.classList.contains("show")) return;
-
-    if (window.bootstrap?.Offcanvas) {
-      window.bootstrap.Offcanvas.getOrCreateInstance(node).hide();
-    } else {
-      fallbackHide(node);
-    }
-  }
-
-  /* ====================================
-       05. トースト（Bootstrap Toast）
-    ==================================== */
-
-  const TOAST_ICONS = {
-    success: "circle-check",
-    info: "circle-info",
-    warning: "triangle-exclamation",
-    danger: "circle-exclamation",
-  };
-
-  function toast(message, variant = "success") {
-    const container = $("toast-container");
-
-    if (!container) return;
-
-    const node = el(
-      "div",
+// DOM に渡す店舗名や入力値は、HTML として解釈しない。
+export const { Config: C, Storage: S, Search: Q, Api: A, Map: M, Insights: I, Demo: D } = window.GourmetMap;
+export const state = {
+  page: "",
+  result: null,
+  filters: S.defaultFilters(),
+  limit: C.DISPLAY_COUNT,
+  selected: [],
+  temporary: null,
+  favorites: new Set(),
+  shop: null,
+  status: null,
+};
+export const current = () => state.temporary || S.getActiveLocation();
+export const shops = () => state.result?.shops || [];
+export const matches = (filters = state.filters) => Q.filter(shops(), filters, state.favorites);
+export const main = document.querySelector("main");
+export const actions = {};
+export const go = (page) => actions.go(page);
+export function el(selector, ...children) {
+  const [tag, ...classes] = selector.split(".");
+  const node = document.createElement(tag || "div");
+  node.className = classes.filter(Boolean).join(" ");
+  node.append(...children.flat(Infinity).filter((c) => c != null && c !== false));
+  return node;
+}
+export function icon(name) {
+  if (!name) return null;
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  const use = document.createElementNS(ns, "use");
+  use.setAttribute("href", "./assets/vendor/icons.svg#" + name);
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  svg.classList.add("icon");
+  svg.append(use);
+  return svg;
+}
+let toastTimer;
+export function toast(text) {
+  const node = document.querySelector("#toast");
+  node.textContent = text;
+  node.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (node.hidden = true), 3600);
+}
+export async function run(fn) {
+  try {
+    await fn();
+  } catch (error) {
+    const code = error.message;
+    if (error.name === "AbortError") return;
+    if (code.startsWith("ERR_STORAGE")) return go("storageError");
+    if (code.startsWith("ERR_BACKUP")) return go("fileError");
+    if (!code.startsWith("ERR_")) console.error(error);
+    toast(
       {
-        className: `toast gm-toast gm-toast-${variant}`,
-        attrs: {
-          role: variant === "danger" ? "alert" : "status",
-          "aria-live": variant === "danger" ? "assertive" : "polite",
-          "aria-atomic": "true",
-        },
-      },
-      el(
-        "div",
-        { className: "gm-toast-body" },
-        icon(TOAST_ICONS[variant] || "circle-info"),
-        el("span", { text: message }),
-        el("button", {
-          className: "gm-toast-close",
-          attrs: {
-            type: "button",
-            "data-bs-dismiss": "toast",
-            "aria-label": "通知を閉じる",
-          },
-        }, icon("xmark")),
-      ),
+        ERR_INPUT: "入力内容を確認してください。",
+        ERR_COORD_AREA: "日本国内の地点を指定してください。",
+        ERR_DISABLED: "通常モードで利用できます。",
+        ERR_RATE_LIMIT: "利用上限に達しました。",
+        ERR_OFFLINE: "インターネット接続を確認してください。",
+      }[code] || "処理できませんでした。入力や接続を確認して再度お試しください。",
     );
-
-    container.append(node);
-
-    node.addEventListener("hidden.bs.toast", () => node.remove());
-
-    if (window.bootstrap?.Toast) {
-      window.bootstrap.Toast.getOrCreateInstance(node, {
-        delay: variant === "danger" ? 8000 : 4000,
-      }).show();
-    } else {
-      node.classList.add("show");
-
-      node.querySelector(".gm-toast-close").addEventListener("click", () => node.remove());
-
-      setTimeout(() => node.remove(), 5000);
-    }
   }
-
-  /* ====================================
-       06. 確認ダイアログ（confirm の代替）
-    ==================================== */
-
-  function confirmDialog({
-    title = "確認",
-    message = "",
-    detail = "",
-    confirmLabel = "OK",
-    cancelLabel = "キャンセル",
-    danger = false,
-  } = {}) {
-    return new Promise((resolve) => {
-      const node = $("confirm-modal");
-
-      $("confirm-title").textContent = title;
-      $("confirm-message").textContent = message;
-      $("confirm-detail").textContent = detail;
-      $("confirm-detail").hidden = !detail;
-
-      const ok = $("confirm-ok");
-
-      ok.textContent = confirmLabel;
-      ok.className = danger ? "gm-btn gm-btn-danger" : "gm-btn gm-btn-primary";
-
-      $("confirm-cancel").textContent = cancelLabel;
-
-      let result = false;
-
-      function onOk() {
-        result = true;
-        hideModal("confirm-modal");
-      }
-
-      function onShown() {
-        $("confirm-cancel").focus();
-      }
-
-      function onHidden() {
-        ok.removeEventListener("click", onOk);
-        node.removeEventListener("shown.bs.modal", onShown);
-        node.removeEventListener("hidden.bs.modal", onHidden);
-
-        resolve(result);
-      }
-
-      ok.addEventListener("click", onOk);
-      node.addEventListener("shown.bs.modal", onShown);
-      node.addEventListener("hidden.bs.modal", onHidden);
-
-      showModal("confirm-modal");
-    });
-  }
-
-  /* ====================================
-       07. 入力ダイアログ（prompt の代替）
-    ==================================== */
-
-  function promptDialog({
-    title = "入力",
-    label = "",
-    value = "",
-    hint = "",
-    maxLength = 80,
-    confirmLabel = "保存",
-  } = {}) {
-    return new Promise((resolve) => {
-      const node = $("prompt-modal");
-      const form = $("prompt-form");
-      const input = $("prompt-input");
-      const error = $("prompt-error");
-
-      $("prompt-title").textContent = title;
-      $("prompt-label").textContent = label;
-      $("prompt-hint").textContent = hint;
-      $("prompt-hint").hidden = !hint;
-      $("prompt-ok").textContent = confirmLabel;
-
-      input.value = value;
-      input.maxLength = maxLength;
-      input.removeAttribute("aria-invalid");
-
-      error.textContent = "";
-
-      let result = null;
-
-      function onSubmit(event) {
-        event.preventDefault();
-
-        const text = input.value.trim();
-
-        if (!text) {
-          error.textContent = `${label}を入力してください。`;
-          input.setAttribute("aria-invalid", "true");
-          input.focus();
-          return;
-        }
-
-        if (text.length > maxLength) {
-          error.textContent = `${maxLength}文字以内で入力してください。`;
-          input.setAttribute("aria-invalid", "true");
-          input.focus();
-          return;
-        }
-
-        result = text;
-
-        hideModal("prompt-modal");
-      }
-
-      function onShown() {
-        input.focus();
-        input.select();
-      }
-
-      function onHidden() {
-        form.removeEventListener("submit", onSubmit);
-        node.removeEventListener("shown.bs.modal", onShown);
-        node.removeEventListener("hidden.bs.modal", onHidden);
-
-        resolve(result);
-      }
-
-      form.addEventListener("submit", onSubmit);
-      node.addEventListener("shown.bs.modal", onShown);
-      node.addEventListener("hidden.bs.modal", onHidden);
-
-      showModal("prompt-modal");
-    });
-  }
-
-  GM.UI = Object.freeze({
-    el,
-    icon,
-    srOnly,
-    announce,
-    showModal,
-    hideModal,
-    isOpen,
-    showOffcanvas,
-    hideOffcanvas,
-    toast,
-    confirm: confirmDialog,
-    prompt: promptDialog,
+}
+export function button(text, name, action, style = "", trailing) {
+  const node = el("button." + style, icon(name), text, icon(trailing));
+  node.type = "button";
+  node.disabled = !action;
+  node.onclick = () => run(() => (typeof action === "function" ? action() : go(action)));
+  return node;
+}
+export const primary = (text, name, action) => button(text, name, action, "primary");
+export const pair = (...nodes) => el(".pair", nodes);
+export const group = (...nodes) => el(".rows", nodes);
+export const h = (name, text) => el("h2", icon(name), text);
+export const panel = (...nodes) => el("section.panel", nodes);
+export const note = (text) => el("aside.note", icon("info"), el("span", text));
+export const para = (text) => el("p", text);
+export const row = (name, title, action, sub, active = false) =>
+  button(
+    el("span", el("b", title), sub && el("small", sub)),
+    name,
+    action,
+    "row" + (active ? ".chosen" : ""),
+    active ? "circle-check" : "chevron-right",
+  );
+export const table = (entries) =>
+  el(
+    "dl",
+    entries.map(([key, value]) => el("div", el("dt", key), el("dd", value || "不明"))),
+  );
+export function page(title, left, right, back = "results", label = "店舗一覧に戻る") {
+  return el(
+    ".page",
+    button(label, "chevron-left", back, "back"),
+    el("h1", title),
+    el(right ? ".columns" : ".single", left, right),
+  );
+}
+export const message = (name, title, ...nodes) => panel(el(".disc", icon(name)), el("h3", title), nodes);
+export function field(label, value = "", placeholder = "", name, limit = 80) {
+  const input = el("input");
+  Object.assign(input, { value, placeholder, maxLength: limit });
+  const node = el("label.field", label, el(".entry", icon(name), input));
+  node.input = input;
+  return node;
+}
+export function choices(options, value, select, cols = 2) {
+  return el(
+    ".choices.cols" + cols,
+    options.map(([v, label]) => {
+      const multi = Array.isArray(value);
+      const active = multi ? value.includes(v) : v === value;
+      const btn = button(
+        el("span", label),
+        multi ? (active ? "square-check" : "square") : active ? "circle-dot" : "circle",
+        () => select(v),
+        active ? "chosen" : "",
+      );
+      btn.setAttribute("aria-pressed", active);
+      return btn;
+    }),
+  );
+}
+export function toggle(label, value, change) {
+  const btn = button(
+    [el("b", label), el("span", value ? "オン" : "オフ"), el("i")],
+    null,
+    () => change(!value),
+    "toggle",
+  );
+  btn.setAttribute("role", "switch");
+  btn.setAttribute("aria-checked", value);
+  return btn;
+}
+export function image(file, alt = "") {
+  return Object.assign(el("img"), { src: "./assets/images/" + file + ".png", alt });
+}
+export const artwork = () => el(".art", image("storefront", ""));
+export function safeUrl(value, domains) {
+  try {
+    const url = new URL(value);
+    if (
+      url.protocol === "https:" &&
+      !url.username &&
+      !url.password &&
+      !url.port &&
+      domains.some((d) => url.hostname === d || url.hostname.endsWith("." + d))
+    )
+      return url.href;
+  } catch {}
+  return null;
+}
+export function external(text, href, name = "external-link") {
+  if (!href || !navigator.onLine || S.isDemo()) return button(text, name, null);
+  return Object.assign(el("a.btn", icon(name), text), { href, target: "_blank", rel: "noopener noreferrer" });
+}
+export function photo(shop) {
+  const img = el("img");
+  const urls = S.isDemo()
+    ? [shop.demoImage]
+    : (shop.photos || []).map((u) => safeUrl(u, C.IMAGE_DOMAINS)).filter(Boolean);
+  urls.push("./assets/images/no-image-shop.png");
+  img.alt = "";
+  img.referrerPolicy = "no-referrer";
+  img.loading = "lazy";
+  img.onerror = () => {
+    if (urls.length) img.src = urls.shift();
+  };
+  img.src = urls.shift();
+  return img;
+}
+export const cost = (s) => s.budget || s.budgetName || "不明";
+export const walk = (s) => "約" + Q.walkingMinutes(s.distanceM) + "分";
+export const dist = (s) => Q.formatDistance(s.distanceM);
+export const preview = (s) =>
+  el(
+    ".preview",
+    photo(s),
+    el(
+      "div",
+      el("b", s.name),
+      el("strong", (s.genre || "その他") + "　徒歩 " + walk(s)),
+      el("span", "ディナー " + cost(s)),
+    ),
+  );
+export const dateText = (value) =>
+  value
+    ? new Date(value).toLocaleString("ja-JP", {
+        timeZone: "Asia/Tokyo",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+    : "未取得";
+export function appearance(settings, root = document.documentElement) {
+  const { theme, contrast, fontSize, reduceMotion } = settings;
+  const dark = theme === "dark" || (theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+  Object.assign(root.dataset, {
+    theme: dark ? "dark" : "light",
+    contrast: contrast ? "high" : "normal",
+    fontSize,
+    reduceMotion,
   });
-})(window.GourmetMap);
+}
+export function detail(shop, from = state.page) {
+  state.shop = shop;
+  state.returnTo = from;
+  go("shop");
+}
+export function detailButton(shop) {
+  return button("詳細を見る", null, () => detail(shop), "primary", "chevron-right");
+}
